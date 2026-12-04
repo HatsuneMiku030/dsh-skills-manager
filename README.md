@@ -28,13 +28,13 @@ One place to manage every non-official skill in DeepSeek Harness: an unlimited-d
 在 DeepSeek Harness 的 **插件 → 添加插件** 中输入包名：
 
 ```text
-@your-scope/dsh-skills-manager
+@hatsunemiku030/dsh-skills-manager
 ```
 
 或者命令行：
 
 ```sh
-dsh plugin --profile desktop add @your-scope/dsh-skills-manager
+dsh plugin --profile desktop add @hatsunemiku030/dsh-skills-manager
 ```
 
 安装后在插件列表打开对应开关；之后每次发版，插件页的 **刷新** 会显示 **Update available**，点 **Update** 即可升级。
@@ -42,7 +42,7 @@ dsh plugin --profile desktop add @your-scope/dsh-skills-manager
 ### 从源码 / 本地目录
 
 ```sh
-git clone https://github.com/your-name/dsh-skills-manager.git
+git clone https://github.com/HatsuneMiku030/dsh-skills-manager.git
 dsh plugin --profile desktop add ./dsh-skills-manager/bundle
 ```
 

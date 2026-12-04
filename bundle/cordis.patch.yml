@@ -2,5 +2,5 @@
 # conversation, plus the page and the composer picker.
 - insert:
     - id: skills-manager
-      name: '@your-scope/dsh-skills-manager'
+      name: '@hatsunemiku030/dsh-skills-manager'
       config: {}

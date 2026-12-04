@@ -7,8 +7,8 @@ and every conversation gets its own picker in the composer.
 
 ## Installing
 
-- **npm package (recommended)**: **Plugins → Add plugin** and enter `@your-scope/dsh-skills-manager`, or run
-  `dsh plugin --profile desktop add @your-scope/dsh-skills-manager`. Enable the row and
+- **npm package (recommended)**: **Plugins → Add plugin** and enter `@hatsunemiku030/dsh-skills-manager`, or run
+  `dsh plugin --profile desktop add @hatsunemiku030/dsh-skills-manager`. Enable the row and
   refresh the page.
 - **from a checkout or a release zip**: **Plugins → Add plugin → the `bundle` folder**. A local
   install links the checkout, so keep the folder where it is.

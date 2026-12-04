@@ -1,5 +1,5 @@
 {
-  "name": "@your-scope/dsh-skills-manager",
+  "name": "@hatsunemiku030/dsh-skills-manager",
   "version": "1.0.0",
   "description": "Manage every non-official skill: group them in a tree, scope them globally or per workspace, and switch them per conversation.",
   "type": "module",
@@ -32,15 +32,15 @@
     }
   },
   "license": "MIT",
-  "author": "your-name",
+  "author": "HatsuneMiku030",
   "repository": {
     "type": "git",
-    "url": "https://github.com/your-name/dsh-skills-manager.git",
+    "url": "https://github.com/HatsuneMiku030/dsh-skills-manager.git",
     "directory": "bundle"
   },
-  "homepage": "https://github.com/your-name/dsh-skills-manager#readme",
+  "homepage": "https://github.com/HatsuneMiku030/dsh-skills-manager#readme",
   "bugs": {
-    "url": "https://github.com/your-name/dsh-skills-manager/issues"
+    "url": "https://github.com/HatsuneMiku030/dsh-skills-manager/issues"
   },
   "keywords": [
     "deepseek-harness",

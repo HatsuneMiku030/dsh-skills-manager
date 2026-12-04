@@ -5,7 +5,7 @@
 // 3. 输入框左下角（权限条右边）的「技能」选择器，菜单挂在 composer 的浮动层
 //    锚点上——和 `/` 命令菜单同一个锚点，因此宽度就是输入卡片的宽度。
 window.__ModuleLoader__.load({
-  id: '@your-scope/dsh-skills-manager',
+  id: '@hatsunemiku030/dsh-skills-manager',
   factory: (require) => {
     var module = { exports: {} }
     var exports = module.exports
