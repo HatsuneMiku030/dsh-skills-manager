@@ -5,6 +5,14 @@ this manager, and the .NET set installed by `dsh-dotnet-skills`. Groups form a
 tree with no depth limit, each group or skill carries three inherited switches,
 and every conversation gets its own picker in the composer.
 
+## Screenshots
+
+![管理页：分组卡片、批量选择、扇形操作菜单](https://raw.githubusercontent.com/HatsuneMiku030/dsh-skills-manager/main/docs/manager-page.png)
+
+![对话框里的「技能」选择器（默认全部折叠）](https://raw.githubusercontent.com/HatsuneMiku030/dsh-skills-manager/main/docs/picker-dark.png)
+
+![分组/技能的扇形操作菜单](https://raw.githubusercontent.com/HatsuneMiku030/dsh-skills-manager/main/docs/fan-redesign.png)
+
 ## Installing
 
 - **npm package (recommended)**: **Plugins → Add plugin** and enter `@hatsunemiku030/dsh-skills-manager`, or run
