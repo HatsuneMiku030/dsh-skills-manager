@@ -1,0 +1,6 @@
+# Inserts the skills manager: one Host plugin that publishes managed skills per
+# conversation, plus the page and the composer picker.
+- insert:
+    - id: skills-manager
+      name: '@your-scope/dsh-skills-manager'
+      config: {}

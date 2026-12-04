@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Skills 管理</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='4' r='2.4' fill='%237c9cff'/%3E%3Ccircle cx='6' cy='18' r='2.4' fill='%237c9cff' opacity='.75'/%3E%3Ccircle cx='18' cy='18' r='2.4' fill='%237c9cff' opacity='.75'/%3E%3Cpath d='M12 6.4v5.1M6.3 15.6v-2.6h11.4v2.6' stroke='%237c9cff' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <h1 id="title">Skills 管理</h1>
+        <p class="subtitle" id="subtitle"></p>
+      </div>
+      <div class="header-side">
+        <div class="stats" id="stats"></div>
+        <div class="header-tools">
+          <button class="btn btn-small" id="export-plugin" type="button"></button>
+          <button class="btn btn-small" id="collapse-all" type="button"></button>
+        </div>
+        <div class="session-status" id="session-status"></div>
+      </div>
+    </header>
+
+    <div class="banner-slot" id="banner" role="status" aria-live="polite"></div>
+
+    <main class="workspace">
+      <div class="board-head" id="board-head"></div>
+      <div class="board" id="board"></div>
+    </main>
+
+    <footer class="app-footer">
+      <div class="roots" id="roots"></div>
+      <p class="footer-note" id="footer-note"></p>
+    </footer>
+  </div>
+
+  <div class="selection-bar" id="selection-bar" hidden></div>
+  <div class="fan-layer" id="fan" hidden></div>
+  <div class="modal-layer" id="modal" hidden></div>
+
+  <div class="sheet-layer" id="registry" hidden>
+    <div class="sheet-backdrop"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="registry-heading">
+      <div class="sheet-head">
+        <h2 id="registry-heading"></h2>
+        <span class="sheet-hint" id="registry-hint"></span>
+        <button class="sheet-x" id="registry-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="registry-form" id="registry-form">
+        <input class="text-input mono" id="registry-ref" type="text" autocomplete="off" spellcheck="false">
+        <button class="btn" id="registry-scan" type="submit"></button>
+        <button class="btn" id="registry-popular" type="button"></button>
+      </form>
+      <p class="registry-status" id="registry-status" role="status" aria-live="polite"></p>
+      <div class="registry-results" id="registry-results"></div>
+      <div class="registry-actions" id="registry-actions"></div>
+      <div class="registry-installed" id="registry-installed"></div>
+    </div>
+  </div>
+
+  <button class="fab" id="add-skill" type="button"></button>
+  <button class="fab fab-accent" id="create-root" type="button"></button>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+{
+  "name": "@your-scope/dsh-skills-manager",
+  "version": "1.0.0",
+  "description": "Manage every non-official skill: group them in a tree, scope them globally or per workspace, and switch them per conversation.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "ui",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "license": "MIT",
+  "author": "your-name",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-name/dsh-skills-manager.git",
+    "directory": "bundle"
+  },
+  "homepage": "https://github.com/your-name/dsh-skills-manager#readme",
+  "bugs": {
+    "url": "https://github.com/your-name/dsh-skills-manager/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "skills",
+    "skills-manager",
+    "composer"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0-0 <0.3.0-0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

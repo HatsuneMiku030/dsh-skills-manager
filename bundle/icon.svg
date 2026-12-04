@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="A small hierarchy of three connected nodes">
+  <path d="M18 10.4v7.2M10.5 24v-3.2h15v3.2" stroke="#92A0EC" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="8.2" r="4" fill="#4051CE"/>
+  <circle cx="10.5" cy="27" r="4" fill="#6C7CE4"/>
+  <circle cx="25.5" cy="27" r="4" fill="#6C7CE4"/>
+  <circle cx="25.5" cy="27" r="1.5" fill="#F0A93B"/>
+</svg>
