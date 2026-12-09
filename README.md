@@ -1,8 +1,8 @@
 # Skills 管理 · dsh-skills-manager
 
-统一管理所有非官方技能：树形分组、全局/工作区范围、按对话生效、批量操作、从 skills.sh / GitHub 导入，并带一个卡片式管理页和输入框里的「技能」选择器。
+统一管理所有非官方技能：自动扫描本机其他 agent 的技能目录（CC Switch、Claude Code、Codex、Gemini CLI 等）一键导入，按内容哈希检查并更新，树形分组、全局/工作区范围、按对话生效、批量操作、从 skills.sh / GitHub 导入，并带一个卡片式管理页和输入框里的「技能」选择器。
 
-One place to manage every non-official skill in DeepSeek Harness: an unlimited-depth group tree, global/workspace scope, per-conversation switches, batch actions, imports from skills.sh / GitHub, plus a card-board manager page and a composer skill picker.
+One place to manage every non-official skill in DeepSeek Harness: scan the skill folders other agents already use (CC Switch, Claude Code, Codex, Gemini CLI and more), import them in the standard folder layout, keep them updated by content hash, group them in an unlimited-depth tree, scope them globally or per workspace, switch them per conversation, batch-move them, and import from skills.sh / GitHub — plus a card-board manager page and a composer skill picker.
 
 ## 截图
 
@@ -14,6 +14,8 @@ One place to manage every non-official skill in DeepSeek Harness: an unlimited-d
 
 ## 功能
 
+- 本机扫描：读取 `~/.cc-switch/skills`（CC Switch 的主副本；切换成通用目录时读 `~/.agents/skills`）、`~/.claude/skills`、`~/.codex/skills`（含 `.system`）、`~/.gemini/skills`、`~/.grok/skills`、`~/.config/opencode/skills`、`~/.hermes/skills`、`~/.pi/agent/skills`、`~/.minimax/skills`、`~/.dsh/skills` 等；支持目录技能和单文件 `<name>.md`。只读扫描，导入时复制到托管目录，原目录不动
+- 更新：按 SHA-256 内容哈希比对来源（GitHub 仓库或本机来源目录），有变化才标记「可更新」；支持单个/全部更新，更新前自动备份到 `~/.dsh/skills-manager/backups`
 - 无限层级分组树：启用 / 默认带入 / 范围（全局或某个工作区），逐层继承
 - 对话级选择：输入框里的「技能」选择器默认全部折叠，点分组展开、点勾选框选整组
 - 批量操作：批量移动、全部启用/停用；卡片拖拽调整分组

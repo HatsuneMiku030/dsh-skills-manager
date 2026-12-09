@@ -63,7 +63,12 @@ const onDisk = (await readdir(join(paths().managedSkillsDir, 'alpha'), { recursi
 check(onDisk.length === 2 && onDisk.includes('notes.md'), `both files are written (${onDisk.join(', ')})`)
 const manifest = await readFile(join(paths().managedSkillsDir, 'alpha', 'SKILL.md'), 'utf8')
 check(manifest.includes('用于测试的 alpha'), 'SKILL.md keeps its content')
-check(entry.source === 'owner/repo' && entry.hash.length === 16, 'the registry entry records source and hash')
+let replaced = false
+try { await installSkill(alpha, 'owner/repo') } catch { replaced = true }
+check(replaced, 'a plain install never replaces an existing folder')
+check((await readFile(join(paths().managedSkillsDir, 'alpha', 'SKILL.md'), 'utf8')) === manifest, 'the existing folder is untouched')
+check(entry.source === 'owner/repo' && entry.hash.length === 64, 'the registry entry records source and hash')
+check(entry.origin?.kind === 'repo' && entry.origin.owner === 'owner' && entry.origin.repo === 'repo', 'the registry entry records the repository origin')
 
 // 4. Guards: an oversized file and a hostile relative path are refused.
 const huge = { ...alpha, entries: [{ path: 'skills/alpha/huge.bin', data: Buffer.alloc(600 * 1024) }] }

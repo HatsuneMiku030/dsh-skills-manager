@@ -19,6 +19,9 @@ import { WorkspaceSkillsProvider } from './lib/preset-provider.js'
 import { loadManaged, nextOrder } from './lib/reconcile.js'
 import { loadScopeLibrary, setSkillFileEnabled } from './lib/skills.js'
 import { bundleVersion, exportPluginZip } from './lib/export.js'
+import { backupSkill, cleanupManagedTemps } from './lib/library.js'
+import { invalidateExternal, scanExternal } from './lib/external.js'
+import { applyUpdates, checkUpdates, importLocalSkill, readUpdates, updateCounts, writeUpdates } from './lib/updates.js'
 import {
   installSkill,
   parseReference,
@@ -65,6 +68,38 @@ export const inject = ['skills', 'webServer']
  * @param ctx - the plugin's Cordis context.
  */
 export function apply(ctx) {
+  // A crash during an atomic write can leave a `.tmp-*` / `.old-*` folder next to
+  // the real skills; clearing them at start keeps discovery clean.
+  void cleanupManagedTemps().catch(() => {})
+
+  // The last update check is small and read on every page state; keep it at hand
+  // and refresh it after a check or an apply.
+  let updatesDoc = { version: 1, checkedAt: null, entries: {} }
+  let updatesTouched = false
+  const updatesReady = readUpdates().then((document) => {
+    if (!updatesTouched) updatesDoc = document
+  }).catch(() => {})
+
+  // Imports, updates, and tree mutations write the same documents; one at a
+  // time prevents a write based on a stale snapshot from reverting another.
+  let libraryTask = null
+  const exclusive = async (work) => {
+    if (libraryTask !== null) throw httpError(409, '另一个导入或更新任务正在进行，请稍候')
+    libraryTask = work()
+    try {
+      return await libraryTask
+    } finally {
+      libraryTask = null
+    }
+  }
+
+  // Tree mutations are serialized with imports and updates, so a write based on
+  // a tree snapshot can never revert a toggle made while a scan was running.
+  const mutateView = async (res, query, work) => {
+    const extra = await exclusive(work)
+    return sendJson(res, 200, { ok: true, ...(extra ?? {}), state: await currentView(query) })
+  }
+
   let registration
   ctx.skills.registerProvider((control) => {
     registration = control
@@ -145,7 +180,8 @@ export function apply(ctx) {
     const cwd = asked ?? sessionWorkingDirectory(ctx, sessionId)
     const cwds = await projectCwds(ctx, cwd)
     const [{ tree, discovered }, sessions, registry] = await Promise.all([loadManaged(cwds), readSessions(), readRegistry()])
-    return buildState({ tree, discovered, sessions, registry, sessionId, cwd, cwds })
+    await updatesReady
+    return buildState({ tree, discovered, sessions, registry, sessionId, cwd, cwds, updates: updatesDoc })
   }
 
   // Which skills each conversation actually loaded. The Host learns it from
@@ -181,12 +217,18 @@ export function apply(ctx) {
     async handler(req, res) {
       const url = new URL(req.url ?? '/', 'http://local')
       if (url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return notFound(res)
-      const rest = decodeURIComponent(url.pathname.slice(BASE.length)) || '/'
+      let rest = url.pathname.slice(BASE.length) || '/'
       try {
+        try {
+          rest = decodeURIComponent(rest) || '/'
+        } catch {
+          throw httpError(400, 'URL 编码不正确')
+        }
         if (rest === '/api/state') return sendJson(res, 200, await currentView(url.searchParams))
 
         // One-click export: a zip a recipient can unzip and add as a local plugin.
         if (rest === '/api/export') {
+          if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res)
           const version = await bundleVersion(ROOT)
           const archive = await exportPluginZip(ROOT, version)
           await appendHistory({ action: 'export', version, bytes: archive.length })
@@ -223,6 +265,118 @@ export function apply(ctx) {
           })
         }
 
+        // 本机其他 agent 目录里的技能：只读扫描，导入时复制到托管目录。
+        if (rest === '/api/local/scan') {
+          const scanned = await scanExternal()
+          const { discovered } = await loadManaged(await projectCwds(ctx))
+          const registry = await readRegistry()
+          const imported = new Set(Object.values(registry.skills).map((entry) => entry.name))
+          const known = new Map(discovered.skills.map((skill) => [skill.name, skill.source]))
+          return sendJson(res, 200, {
+            ok: true,
+            sources: scanned.sources,
+            problems: scanned.problems,
+            scannedAt: scanned.scannedAt,
+            skills: scanned.skills.map((skill) => ({
+              sourceId: skill.sourceId,
+              label: skill.label,
+              slug: skill.slug,
+              name: skill.name,
+              description: skill.description,
+              invocable: skill.invocable,
+              path: skill.path,
+              flat: skill.flat,
+              alsoIn: skill.alsoIn,
+              existing: imported.has(skill.name) ? 'imported' : (known.get(skill.name) ?? null),
+            })),
+          })
+        }
+
+        if (rest === '/api/local/import' && isPost(req)) {
+          const body = await readJson(req)
+          const picks = Array.isArray(body.picks)
+            ? body.picks.filter((pick) => pick !== null && typeof pick === 'object' && typeof pick.source === 'string' && typeof pick.slug === 'string')
+            : []
+          if (picks.length === 0) throw httpError(400, '没有选中要导入的技能')
+          // The scan is read-only; keep the exclusive lock for the copy phase
+          // so a slow filesystem does not block tree toggles for long.
+          const scanned = await scanExternal({ force: true })
+          const byKey = new Map(scanned.skills.map((skill) => [`${skill.sourceId}:${skill.slug}`, skill]))
+          const outcome = await exclusive(async () => {
+            const { tree, discovered } = await loadManaged(await projectCwds(ctx))
+            const registry = await readRegistry()
+            const existing = new Set([
+              ...discovered.skills.map((skill) => skill.name),
+              ...Object.values(registry.skills).map((entry) => entry.name),
+            ])
+            const groupId = ensureLocalImportGroup(tree)
+            const imported = []
+            const skipped = []
+            for (const pick of picks) {
+              const skill = byKey.get(`${pick.source}:${pick.slug}`)
+              if (skill === undefined) {
+                skipped.push({ source: pick.source, slug: pick.slug, error: '扫描结果里没有这个技能' })
+                continue
+              }
+              if (existing.has(skill.name)) {
+                skipped.push({ source: pick.source, slug: pick.slug, name: skill.name, error: '已有同名技能' })
+                continue
+              }
+              try {
+                const entry = await importLocalSkill(skill)
+                registry.skills[entry.slug] = entry
+                tree.skills[entry.name] = { name: entry.name, groupId, source: 'managed', adopted: true, enabled: null, auto: null, scope: null }
+                existing.add(entry.name)
+                imported.push({ slug: entry.slug, name: entry.name, source: entry.source })
+              } catch (error) {
+                skipped.push({ source: pick.source, slug: pick.slug, name: skill.name, error: message(error) })
+              }
+            }
+            if (imported.length > 0) {
+              await writeRegistry(registry)
+              await writeTree(tree)
+            }
+            await appendHistory({ action: 'local-import', imported: imported.map((entry) => entry.slug), skipped: skipped.length })
+            invalidateExternal()
+            refresh()
+            return { imported, skipped }
+          })
+          return sendJson(res, 200, { ok: true, ...outcome, state: await currentView(url.searchParams) })
+        }
+
+        // 已导入技能与来源的内容哈希比对；更新前先备份。
+        if (rest === '/api/updates/check' && isPost(req)) {
+          const checked = await exclusive(async () => await checkUpdates())
+          updatesTouched = true
+          updatesDoc = checked
+          await appendHistory({ action: 'updates-check', ...updateCounts(checked) })
+          return sendJson(res, 200, {
+            ok: true,
+            updates: publicUpdates(checked),
+            counts: updateCounts(checked),
+            state: await currentView(url.searchParams),
+          })
+        }
+
+        if (rest === '/api/updates/apply' && isPost(req)) {
+          const body = await readJson(req)
+          if (!Array.isArray(body.slugs)) throw httpError(400, '需要 slugs 数组')
+          const slugs = body.slugs.filter((slug) => typeof slug === 'string' && slug !== '')
+          const result = await exclusive(async () => await applyUpdates(slugs))
+          updatesTouched = true
+          updatesDoc = result.updates
+          invalidateExternal()
+          await appendHistory({ action: 'updates-apply', updated: result.updated.map((entry) => entry.slug), failed: result.failed })
+          refresh()
+          return sendJson(res, 200, {
+            ok: true,
+            updated: result.updated,
+            failed: result.failed,
+            updates: publicUpdates(result.updates),
+            state: await currentView(url.searchParams),
+          })
+        }
+
         // 第三方技能（skills.sh / GitHub 仓库）
         if (rest === '/api/registry/popular') {
           return sendJson(res, 200, { ok: true, ...(await popularSkills()) })
@@ -231,7 +385,7 @@ export function apply(ctx) {
         if (rest === '/api/registry/scan') {
           const reference = parseReference(url.searchParams.get('ref') ?? '')
           if (reference.error !== undefined) throw httpError(400, reference.error)
-          const scanned = await scanRepository(reference)
+          const scanned = await scanRepository(reference, { signal: requestSignal() })
           return sendJson(res, 200, {
             ok: true,
             source: scanned.source,
@@ -247,28 +401,61 @@ export function apply(ctx) {
           const body = await readJson(req)
           const reference = parseReference(body.ref)
           if (reference.error !== undefined) throw httpError(400, reference.error)
-          const scanned = await scanRepository(reference)
           const wanted = Array.isArray(body.slugs) && body.slugs.length > 0 ? new Set(body.slugs) : undefined
+          // Download and parse outside the mutation lock; only the local writes
+          // need to be exclusive.
+          const scanned = await scanRepository(reference, { signal: requestSignal() })
           const chosen = scanned.skills.filter((skill) => wanted === undefined || wanted.has(skill.slug))
           if (chosen.length === 0) throw httpError(400, '没有选中可安装的技能')
-          const registry = await readRegistry()
-          const { tree } = await loadManaged(await projectCwds(ctx))
-          const groupId = ensureRegistryGroup(tree, scanned.source)
-          const installed = []
-          for (const skill of chosen) {
-            const entry = await installSkill(skill, scanned.source)
-            registry.skills[entry.slug] = entry
-            tree.skills[entry.name] = { name: entry.name, groupId, enabled: null, auto: false, scope: null }
-            installed.push(entry)
-          }
-          await writeRegistry(registry)
-          await writeTree(tree)
-          await appendHistory({ action: 'registry-install', source: scanned.source, installed: installed.map((entry) => entry.slug) })
-          refresh()
+          const outcome = await exclusive(async () => {
+            const registry = await readRegistry()
+            const { tree, discovered } = await loadManaged(await projectCwds(ctx))
+            const existing = new Set([
+              ...discovered.skills.map((skill) => skill.name),
+              ...Object.values(registry.skills).map((entry) => entry.name),
+            ])
+            const groupId = ensureRegistryGroup(tree, scanned.source)
+            const installed = []
+            const skipped = [...scanned.skipped]
+            for (const skill of chosen) {
+              // Never replace a folder this manager already publishes (including
+              // a local import): that would lose its origin and its switches.
+              if (existing.has(skill.name)) {
+                skipped.push({ slug: skill.slug, name: skill.name, error: '已有同名技能' })
+                continue
+              }
+              try {
+                // The managed folder is the skill's own name, the standard
+                // layout, even when the repository folder is named differently.
+                const entry = await installSkill({ ...skill, slug: skill.name }, scanned.source, {
+                  kind: 'repo',
+                  owner: scanned.owner,
+                  repo: scanned.repo,
+                  directory: skill.directory,
+                })
+                registry.skills[entry.slug] = entry
+                tree.skills[entry.name] = { name: entry.name, groupId, enabled: null, auto: false, scope: null }
+                existing.add(entry.name)
+                installed.push(entry)
+              } catch (error) {
+                skipped.push({ slug: skill.slug, name: skill.name, error: message(error) })
+              }
+            }
+            if (installed.length > 0) {
+              await writeRegistry(registry)
+              await writeTree(tree)
+            }
+            await appendHistory({ action: 'registry-install', source: scanned.source, installed: installed.map((entry) => entry.slug), skipped: skipped.length })
+            if (installed.length > 0) {
+              invalidateExternal()
+              refresh()
+            }
+            return { installed, skipped }
+          })
           return sendJson(res, 200, {
             ok: true,
-            installed: installed.map((entry) => ({ slug: entry.slug, name: entry.name })),
-            skipped: scanned.skipped,
+            installed: outcome.installed.map((entry) => ({ slug: entry.slug, name: entry.name })),
+            skipped: outcome.skipped,
             state: await currentView(url.searchParams),
           })
         }
@@ -277,107 +464,126 @@ export function apply(ctx) {
           const body = await readJson(req)
           const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
           if (slug === '') throw httpError(400, '需要技能名')
-          const registry = await readRegistry()
-          const entry = registry.skills[slug]
-          await removeInstalledSkill(slug)
-          delete registry.skills[slug]
-          await writeRegistry(registry)
-          if (entry !== undefined) {
+          const outcome = await exclusive(async () => {
+            await updatesReady
+            const registry = await readRegistry()
+            const entry = registry.skills[slug]
+            if (entry === undefined) throw httpError(404, '没有这个已导入技能')
+            const backup = await backupSkill(slug)
+            await removeInstalledSkill(slug)
+            delete registry.skills[slug]
+            await writeRegistry(registry)
+            const updates = await readUpdates()
+            if (updates.entries?.[slug] !== undefined) {
+              delete updates.entries[slug]
+              await writeUpdates(updates)
+              updatesTouched = true
+              updatesDoc = updates
+            }
             const { tree } = await loadManaged(await projectCwds(ctx))
             delete tree.skills[entry.name]
             pruneRegistryGroups(tree, entry.source)
             await writeTree(tree)
-          }
-          await appendHistory({ action: 'registry-remove', installed: [slug] })
-          refresh()
-          return sendJson(res, 200, { ok: true, state: await currentView(url.searchParams) })
+            await appendHistory({ action: 'registry-remove', installed: [slug], backup })
+            invalidateExternal()
+            refresh()
+            return { backup }
+          })
+          return sendJson(res, 200, { ok: true, backup: outcome.backup, state: await currentView(url.searchParams) })
         }
 
         if (rest === '/api/group' && isPost(req)) {
           const body = await readJson(req)
-          const { tree } = await loadManaged(await projectCwds(ctx))
-          const result = mutateGroup(tree, body)
-          if (result.error !== undefined) throw httpError(400, result.error)
-          await writeTree(tree)
-          await appendHistory({ action: 'group', op: body.action, id: result.id, name: body.name })
-          refresh()
-          return sendJson(res, 200, { ok: true, state: await currentView(url.searchParams) })
+          return await mutateView(res, url.searchParams, async () => {
+            const { tree } = await loadManaged(await projectCwds(ctx))
+            const result = mutateGroup(tree, body)
+            if (result.error !== undefined) throw httpError(400, result.error)
+            await writeTree(tree)
+            await appendHistory({ action: 'group', op: body.action, id: result.id, name: body.name })
+            refresh()
+          })
         }
 
         if (rest === '/api/set' && isPost(req)) {
           const body = await readJson(req)
-          const { tree, discovered } = await loadManaged(await projectCwds(ctx))
-          // Workspace skills are file-controlled: flip the instruction file and
-          // leave the tree alone. auto/scope have no meaning for them.
-          if (typeof body.target === 'string' && body.target.startsWith('skill:')) {
-            const name = body.target.slice('skill:'.length)
-            const projectSkill = discovered.skills.find((skill) => skill.name === name && skill.fileSwitch === true)
-            if (projectSkill !== undefined) {
-              if (body.auto !== undefined || body.scope !== undefined) {
-                throw httpError(400, '工作区技能只能用启用/停用（文件开关），默认带入和工作区对它不生效')
+          return await mutateView(res, url.searchParams, async () => {
+            const { tree, discovered } = await loadManaged(await projectCwds(ctx))
+            // Workspace skills are file-controlled: flip the instruction file
+            // and leave the tree alone. auto/scope have no meaning for them.
+            if (typeof body.target === 'string' && body.target.startsWith('skill:')) {
+              const name = body.target.slice('skill:'.length)
+              const projectSkill = discovered.skills.find((skill) => skill.name === name && skill.fileSwitch === true)
+              if (projectSkill !== undefined) {
+                if (body.auto !== undefined || body.scope !== undefined) {
+                  throw httpError(400, '工作区技能只能用启用/停用（文件开关），默认带入和工作区对它不生效')
+                }
+                if (typeof body.enabled !== 'boolean') throw httpError(400, 'a boolean enabled is required')
+                await setSkillFileEnabled(projectSkill.directory, body.enabled)
+                await appendHistory({ action: 'project-skill', target: body.target, enabled: body.enabled })
+                refresh()
+                return
               }
-              if (typeof body.enabled !== 'boolean') throw httpError(400, 'a boolean enabled is required')
-              await setSkillFileEnabled(projectSkill.directory, body.enabled)
-              await appendHistory({ action: 'project-skill', target: body.target, enabled: body.enabled })
-              refresh()
-              return sendJson(res, 200, { ok: true, state: await currentView(url.searchParams) })
             }
-          }
-          const result = mutateSet(tree, body)
-          if (result.error !== undefined) throw httpError(400, result.error)
-          await writeTree(tree)
-          await appendHistory({ action: 'set', target: body.target, enabled: body.enabled, auto: body.auto, scope: body.scope })
-          refresh()
-          return sendJson(res, 200, { ok: true, state: await currentView(url.searchParams) })
+            const result = mutateSet(tree, body)
+            if (result.error !== undefined) throw httpError(400, result.error)
+            await writeTree(tree)
+            await appendHistory({ action: 'set', target: body.target, enabled: body.enabled, auto: body.auto, scope: body.scope })
+            refresh()
+          })
         }
 
         if (rest === '/api/move' && isPost(req)) {
           const body = await readJson(req)
-          const { tree } = await loadManaged(await projectCwds(ctx))
-          const result = moveNodes(tree, {
-            groupIds: Array.isArray(body.groups) ? body.groups.filter((id) => typeof id === 'string') : [],
-            skillNames: Array.isArray(body.skills) ? body.skills.filter((name) => typeof name === 'string') : [],
-            targetId: typeof body.targetId === 'string' && body.targetId !== '' ? body.targetId : null,
+          return await mutateView(res, url.searchParams, async () => {
+            const { tree } = await loadManaged(await projectCwds(ctx))
+            const result = moveNodes(tree, {
+              groupIds: Array.isArray(body.groups) ? body.groups.filter((id) => typeof id === 'string') : [],
+              skillNames: Array.isArray(body.skills) ? body.skills.filter((name) => typeof name === 'string') : [],
+              targetId: typeof body.targetId === 'string' && body.targetId !== '' ? body.targetId : null,
+            })
+            if (result.error !== undefined) throw httpError(400, result.error)
+            await writeTree(tree)
+            await appendHistory({ action: 'move', groups: body.groups, skills: body.skills, target: body.targetId ?? null })
+            refresh()
+            return { moved: result.moved }
           })
-          if (result.error !== undefined) throw httpError(400, result.error)
-          await writeTree(tree)
-          await appendHistory({ action: 'move', groups: body.groups, skills: body.skills, target: body.targetId ?? null })
-          refresh()
-          return sendJson(res, 200, { ok: true, moved: result.moved, state: await currentView(url.searchParams) })
         }
 
         if (rest === '/api/bulk' && isPost(req)) {
           const body = await readJson(req)
-          const { tree, discovered } = await loadManaged(await projectCwds(ctx))
-          if ((body.enabled === true || body.enabled === false) && typeof body.groupId === 'string') {
-            const fileSkills = discovered.skills.filter((skill) =>
-              skill.fileSwitch === true && tree.skills[skill.name]?.groupId === body.groupId,
-            )
-            for (const skill of fileSkills) await setSkillFileEnabled(skill.directory, body.enabled)
-            if (fileSkills.length > 0) {
-              await appendHistory({ action: 'project-bulk', group: body.groupId, enabled: body.enabled, skills: fileSkills.length })
+          return await mutateView(res, url.searchParams, async () => {
+            const { tree, discovered } = await loadManaged(await projectCwds(ctx))
+            if ((body.enabled === true || body.enabled === false) && typeof body.groupId === 'string') {
+              const fileSkills = discovered.skills.filter((skill) =>
+                skill.fileSwitch === true && tree.skills[skill.name]?.groupId === body.groupId,
+              )
+              for (const skill of fileSkills) await setSkillFileEnabled(skill.directory, body.enabled)
+              if (fileSkills.length > 0) {
+                await appendHistory({ action: 'project-bulk', group: body.groupId, enabled: body.enabled, skills: fileSkills.length })
+              }
             }
-          }
-          const result = mutateBulk(tree, body)
-          if (result.error !== undefined) throw httpError(400, result.error)
-          await writeTree(tree)
-          await appendHistory({ action: 'bulk', group: body.groupId, enabled: body.enabled, only: body.only })
-          refresh()
-          return sendJson(res, 200, { ok: true, state: await currentView(url.searchParams) })
+            const result = mutateBulk(tree, body)
+            if (result.error !== undefined) throw httpError(400, result.error)
+            await writeTree(tree)
+            await appendHistory({ action: 'bulk', group: body.groupId, enabled: body.enabled, only: body.only })
+            refresh()
+          })
         }
 
         if (rest === '/api/session' && isPost(req)) {
           const body = await readJson(req)
           const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : ''
           if (sessionId === '' || sessionId.length > 200) throw httpError(400, 'a valid sessionId is required')
-          const sessions = await readSessions()
-          if (body.mode === 'custom' && Array.isArray(body.skills)) {
-            sessions[sessionId] = { mode: 'custom', skills: [...new Set(body.skills.filter((item) => typeof item === 'string'))] }
-          } else {
-            sessions[sessionId] = { mode: 'auto' }
-          }
-          await writeSessions(sessions)
-          refresh()
+          await exclusive(async () => {
+            const sessions = await readSessions()
+            if (body.mode === 'custom' && Array.isArray(body.skills)) {
+              sessions[sessionId] = { mode: 'custom', skills: [...new Set(body.skills.filter((item) => typeof item === 'string'))] }
+            } else {
+              sessions[sessionId] = { mode: 'auto' }
+            }
+            await writeSessions(sessions)
+            refresh()
+          })
           // Answer for the conversation that changed, so the picker re-renders
           // from the selection it just made.
           return sendJson(res, 200, { ok: true, state: await currentView(new URLSearchParams({ sessionId })) })
@@ -510,6 +716,24 @@ function mutateBulk(tree, body) {
   return { groupId, enabled }
 }
 
+/** Root group for skills copied out of another agent's directory. */
+function ensureLocalImportGroup(tree) {
+  const existing = Object.values(tree.groups).find((group) => group.parentId === null && group.name === '本机导入')
+  if (existing !== undefined) return existing.id
+  const id = newGroupId()
+  tree.groups[id] = {
+    id,
+    name: '本机导入',
+    parentId: null,
+    order: nextOrder(tree, null),
+    note: '从本机其他 agent（CC Switch、Claude Code、Codex 等）目录复制进来的技能；原目录没有被移动。',
+    enabled: null,
+    auto: null,
+    scope: null,
+  }
+  return id
+}
+
 /** Root group for web-installed skills: `skills.sh` → one child per repository. */
 function ensureRegistryGroup(tree, source) {
   let root = Object.values(tree.groups).find((group) => group.parentId === null && group.name === 'skills.sh')
@@ -560,7 +784,7 @@ function pruneRegistryGroups(tree, source) {
 
 /** The document the page and the client read. */
 function buildState(input) {
-  const { tree, discovered, sessions, registry, sessionId, cwd } = input
+  const { tree, discovered, sessions, registry, sessionId, cwd, updates } = input
   const membersByGroup = new Map()
   for (const skill of discovered.skills) {
     const entry = tree.skills[skill.name]
@@ -622,10 +846,13 @@ function buildState(input) {
     .filter((skill) => typeof skill.source === 'string' && skill.source.startsWith('project-'))
     .map((skill) => skill.root)
     .filter((root) => typeof root === 'string'))]
+  const updateView = publicUpdates(updates)
 
   return {
     ok: true,
-    roots: { managed: roots.managedSkillsDir, dotnet: roots.dotnetSkillsDir, workspaces: projectRoots },
+    // The .NET installer's own directory is deliberately not listed: its skills
+    // are published by this manager, but the page owns only the managed store.
+    roots: { managed: roots.managedSkillsDir, workspaces: projectRoots },
     groups,
     skills,
     session: {
@@ -641,10 +868,31 @@ function buildState(input) {
       effectiveSkills: effective.length,
     },
     problems: discovered.problems,
+    paths: { backups: roots.backupsDir, managed: roots.managedSkillsDir },
+    // 已导入的技能：来源、能否更新、以及更新检查的结果。
     registry: {
-      // 从 skills.sh / GitHub 引入的技能：设置里要展示来源、可直接移除
-      skills: Object.values(registry?.skills ?? {}).sort((left, right) => left.slug.localeCompare(right.slug)),
+      skills: Object.values(registry?.skills ?? {})
+        .sort((left, right) => left.slug.localeCompare(right.slug))
+        .map((entry) => ({ ...entry, update: updateView.entries[entry.slug] ?? null })),
     },
+    updates: updateView,
+  }
+}
+
+/** Strip internal details from the update document before it reaches the page. */
+function publicUpdates(document) {
+  const entries = {}
+  for (const [slug, entry] of Object.entries(document?.entries ?? {})) {
+    entries[slug] = {
+      status: entry.status,
+      checkedAt: entry.checkedAt ?? '',
+      error: entry.error,
+    }
+  }
+  return {
+    checkedAt: document?.checkedAt ?? null,
+    entries,
+    counts: updateCounts(document),
   }
 }
 
@@ -761,22 +1009,36 @@ function readJson(req, limit = 256 * 1024) {
       return reject(httpError(403, 'cross-origin request rejected'))
     }
     let size = 0
+    let settled = false
     const chunks = []
+    const done = (error, value) => {
+      if (settled) return
+      settled = true
+      if (error !== undefined) reject(error)
+      else resolve(value)
+    }
     req.on('data', (chunk) => {
+      if (settled) return
       size += chunk.length
-      if (size > limit) req.destroy()
-      else chunks.push(chunk)
+      if (size > limit) {
+        // Answer instead of destroying the socket: the caller's promise must
+        // settle, and the remaining bytes still need to be drained.
+        done(httpError(413, '请求体过大'))
+        req.resume()
+        return
+      }
+      chunks.push(chunk)
     })
     req.on('end', () => {
       const text = Buffer.concat(chunks).toString('utf8').trim()
-      if (text === '') return resolve({})
+      if (text === '') return done(undefined, {})
       try {
-        resolve(JSON.parse(text))
+        done(undefined, JSON.parse(text))
       } catch {
-        reject(httpError(400, 'request body is not valid JSON'))
+        done(httpError(400, 'request body is not valid JSON'))
       }
     })
-    req.on('error', reject)
+    req.on('error', (error) => done(error))
   })
 }
 
@@ -784,6 +1046,15 @@ function httpError(status, text) {
   const error = new Error(text)
   error.status = status
   return error
+}
+
+/** A bounded signal for one network read; undefined when the runtime lacks it. */
+function requestSignal(milliseconds = 60_000) {
+  try {
+    return AbortSignal.timeout(milliseconds)
+  } catch {
+    return undefined
+  }
 }
 
 function message(error) {

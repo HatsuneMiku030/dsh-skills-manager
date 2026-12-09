@@ -57,7 +57,9 @@ export function installNote(version, at = new Date()) {
 - 需要 DeepSeek Harness **0.2.2-rc.5** 或同系列的桌面版；版本差异较大时插件可能加载失败。
 - 插件自带技能管理功能，但**技能本身**需要你自己准备：
   - 工作区里的 \`.agents/skills\`、\`.dsh/skills\` 会被自动发现；
-  - 也可以在「Skills 管理」页面里「添加技能」从 skills.sh / GitHub 导入；
+  - 「添加技能 → 本机扫描」会读取 CC Switch、Claude Code、Codex、Gemini CLI 等 agent 的目录，勾选后复制到托管目录（原目录不动）；
+  - 也可以在「添加技能 → skills.sh / GitHub」里从仓库安装；
+  - 导入后点页面顶部「检查更新」，按内容哈希比对来源；更新前自动备份到 \`~/.dsh/skills-manager/backups\`；
   - \`dotnet\` 分组来自 dotnet-skills 插件，没装它时该分组为空。
 - 分组树、每个对话的选择、使用记录都存在各人自己的 \`~/.dsh/skills-manager/\`，不会随包带过来。
 

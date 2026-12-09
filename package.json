@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node test/syntax.mjs && node test/picker.mjs && node test/tree.mjs && node test/apply.mjs && node test/registry.mjs && node test/usage.mjs && node test/project.mjs && node test/batch.mjs && node test/export.mjs",
+    "test": "node test/syntax.mjs && node test/picker.mjs && node test/tree.mjs && node test/apply.mjs && node test/registry.mjs && node test/local.mjs && node test/usage.mjs && node test/project.mjs && node test/batch.mjs && node test/export.mjs",
     "pack:check": "npm pack --dry-run ./bundle",
     "configure": "node scripts/configure.mjs"
   },

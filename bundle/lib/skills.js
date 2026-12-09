@@ -146,6 +146,9 @@ export async function discoverSkills(cwds = []) {
     }
     for (const entry of entries) {
       if (!entry.isDirectory()) continue
+      // Hidden folders are tooling, never a skill: this also keeps an in-flight
+      // `.tmp-*` / `.old-*` atomic write out of the catalog.
+      if (entry.name.startsWith('.')) continue
       const directory = join(root.dir, entry.name)
       let raw
       let fileDisabled = false

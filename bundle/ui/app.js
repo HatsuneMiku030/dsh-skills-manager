@@ -56,9 +56,8 @@ const TEXT = {
   loading: ['正在读取…', 'Loading…'], loadFailed: ['读取失败', 'Could not load'], loadFailedDesc: ['无法读取管理状态，请稍后重试。', 'The manager state could not be read. Try again.'], retry: ['重试', 'Retry'],
   requestFailed: ['请求失败（HTTP {status}）', 'Request failed (HTTP {status})'], networkFailed: ['网络错误，请检查连接。', 'Network error. Check the connection.'],
   genericFailed: ['操作失败。', 'The operation failed.'], dismiss: ['关闭提示', 'Dismiss'],
-  rootsHeading: ['安装根目录', 'Install roots'], rootManaged: ['托管目录', 'Managed'], rootDotnet: ['.NET 目录', '.NET'], rootWorkspace: ['工作区技能目录', 'Workspace roots'],
+  rootsHeading: ['安装根目录', 'Install roots'], rootManaged: ['托管目录', 'Managed'], rootWorkspace: ['工作区技能目录', 'Workspace roots'],
   footerNote: ['安装不等于生效：技能要进入对话，需要处于「启用」、工作区匹配，并且在该对话里被选中。每个对话的选择器在输入框里；「默认带入」决定新对话是否自动勾选它。', 'Installed is not active: a skill needs to be Enabled, in a matching Workspace, and selected in that chat. Each chat’s picker lives in the composer; “Default” controls whether a new chat ticks it.'],
-  registryHeading: ['从 skills.sh 添加第三方技能', 'Add third-party skills from skills.sh'],
   registryHint: ['第三方内容不受审核：安装前先看 SKILL.md。', 'Third-party content is unmoderated: review SKILL.md first.'],
   registryRefPlaceholder: ['粘贴 skills.sh 技能链接，或 owner/repo（如 vercel-labs/skills/find-skills）', 'Paste a skills.sh skill link, or owner/repo (e.g. vercel-labs/skills/find-skills)'],
   registryScan: ['扫描仓库', 'Scan repo'], registryPopular: ['热门推荐', 'Popular'], registryScanning: ['正在读取…', 'Loading…'],
@@ -68,7 +67,38 @@ const TEXT = {
   registryInstallSelected: ['安装选中', 'Install selected'], registryInstallAll: ['全部安装', 'Install all'],
   registryNothingSelected: ['先勾选要安装的技能。', 'Select at least one skill first.'], registryInstalling: ['正在安装…', 'Installing…'],
   registryInstalledDone: ['已安装 {n} 个技能，分组已建好。', 'Installed {n} skill(s); groups are ready.'],
-  registryInstalledHeading: ['已从 skills.sh 安装', 'Installed from skills.sh'], registryNoneInstalled: ['还没有从 skills.sh 安装过技能。', 'Nothing installed from skills.sh yet.'],
+  addSkillHeading: ['添加技能', 'Add skills'],
+  addTabLocal: ['本机扫描', 'This computer'], addTabRegistry: ['skills.sh / GitHub', 'skills.sh / GitHub'],
+  localHint: ['扫描其他 agent 的技能目录；勾选后复制到托管目录，原目录不动。', 'Scan other agents’ skill folders; picked skills are copied into the managed store and the originals stay untouched.'],
+  localScanning: ['正在扫描本机…', 'Scanning this computer…'], localRescan: ['重新扫描', 'Scan again'],
+  localFound: ['{sources} 个位置、{skills} 个技能，其中 {importable} 个可导入。', '{skills} skills in {sources} locations; {importable} importable.'],
+  localNone: ['没有在本机其他 agent 的目录里找到技能。', 'No skills were found in other agents’ folders.'],
+  localDetected: ['检测到的位置', 'Detected locations'],
+  localImport: ['导入', 'Import'], localImportSelected: ['导入选中', 'Import selected'], localImportAll: ['全部导入', 'Import all'],
+  localImporting: ['正在导入…', 'Importing…'], localImported: ['已导入 {n} 个技能。', 'Imported {n} skill(s).'],
+  localSkipped: ['跳过 {n} 个：{why}', 'Skipped {n}: {why}'], localNothingSelected: ['先勾选要导入的技能。', 'Select at least one skill first.'],
+  localExisting: ['已有同名技能', 'Already present'], localImportedBadge: ['已导入', 'Imported'],
+  localAlso: ['同见 {names}', 'also in {names}'], localOrigin: ['本机', 'Local'],
+  localSectionImportable: ['可导入（{n}）', 'Importable ({n})'], localSectionExisting: ['已有同名技能（{n}）', 'Already present ({n})'],
+  localNote: ['导入会复制到 {path}，按标准结构保存（<name>/SKILL.md 与附带文件）。', 'Imports are copied to {path} as a standard skill folder (<name>/SKILL.md plus support files).'],
+  localProblems: ['{n} 个 SKILL.md 无法解析，已跳过。', '{n} SKILL.md files could not be parsed and were skipped.'],
+  localScanFailed: ['导入完成，但重新扫描失败；可以点「重新扫描」。', 'The import finished, but the rescan failed; use “Scan again”.'],
+  noticeLocal: ['本机发现 {n} 个可导入的技能。', '{n} importable skill(s) found on this computer.'],
+  noticeReview: ['查看并导入', 'Review and import'],
+  updatesHeading: ['技能更新', 'Skill updates'], updatesHint: ['按内容哈希比对来源；有变化才提示。', 'Compares content hashes with the source; only real changes are reported.'],
+  checkUpdates: ['检查更新', 'Check updates'], checkUpdatesBusy: ['正在检查…', 'Checking…'], checkUpdatesShort: ['{n} 个可更新', '{n} updatable'],
+  updatesNever: ['还没有检查过更新。', 'Updates have not been checked yet.'], updatesLastChecked: ['上次检查：{time}', 'Last checked: {time}'],
+  updatesChecking: ['正在检查来源…', 'Checking sources…'], updatesChecked: ['检查完成：{n} 个可更新。', 'Check finished: {n} updatable.'],
+  updatesNone: ['还没有导入技能。用「添加技能」从本机或其他仓库导入。', 'No imported skills yet. Use “Add skills” to import from this computer or a repository.'],
+  updatesIdle: ['未检查', 'Not checked'], updatesCurrent: ['已是最新', 'Up to date'], updatesUpdate: ['可更新', 'Updatable'],
+  updatesColumnStatus: ['状态', 'Status'],
+  updatesMissing: ['不可用', 'Unavailable'], updatesGone: ['已移除', 'Removed'], updatesError: ['检查失败', 'Check failed'],
+  updatesFailedCount: ['{n} 个来源读取失败。', '{n} source(s) failed.'],
+  updateOne: ['更新', 'Update'], updateAll: ['全部更新（{n}）', 'Update all ({n})'], updating: ['正在更新…', 'Updating…'],
+  removing: ['正在移除…', 'Removing…'],
+  updated: ['已更新 {n} 个技能。', 'Updated {n} skill(s).'], updateFailed: ['{n} 个更新失败：{why}', '{n} update(s) failed: {why}'],
+  updatesNote: ['更新会用来源内容替换本地目录；替换前备份到 {path}。', 'Updating replaces the local folder with the source content after backing it up to {path}.'],
+  updatesRemoved: ['已移除 {name}', 'Removed {name}'],
   registryRemove: ['移除', 'Remove'], registryRemoveConfirm: ['确认移除', 'Confirm remove'], registryRemoved: ['已移除 {name}', 'Removed {name}'],
   explicit: ['本节点设置', 'set here'],
   hintEnabled: ['停用后，它不会出现在任何对话里，选择器里也点不到。', 'When disabled it disappears from every chat and cannot be picked.'],
@@ -121,12 +151,18 @@ function motion(targets, params) {
 
 const ui = {
   title: $('title'), subtitle: $('subtitle'), stats: $('stats'), sessionStatus: $('session-status'),
-  banner: $('banner'), boardHead: $('board-head'), board: $('board'),
+  banner: $('banner'), notice: $('notice'), boardHead: $('board-head'), board: $('board'),
   roots: $('roots'), footerNote: $('footer-note'), fan: $('fan'), modal: $('modal'),
   registry: $('registry'), registryHeading: $('registry-heading'), registryHint: $('registry-hint'),
   registryForm: $('registry-form'), registryRef: $('registry-ref'), registryScan: $('registry-scan'),
   registryPopular: $('registry-popular'), registryStatus: $('registry-status'), registryResults: $('registry-results'),
-  registryActions: $('registry-actions'), registryInstalled: $('registry-installed'), registryClose: $('registry-close'),
+  registryActions: $('registry-actions'), registryClose: $('registry-close'),
+  addTabs: $('add-tabs'), tabLocal: $('tab-local'), tabRegistry: $('tab-registry'),
+  paneLocal: $('pane-local'), paneRegistry: $('pane-registry'), localStatus: $('local-status'),
+  localSources: $('local-sources'), localResults: $('local-results'), localActions: $('local-actions'), localNote: $('local-note'),
+  updates: $('updates'), updatesHeading: $('updates-heading'), updatesHint: $('updates-hint'), updatesStatus: $('updates-status'),
+  updatesActions: $('updates-actions'), updatesResults: $('updates-results'), updatesNote: $('updates-note'), updatesClose: $('updates-close'),
+  checkUpdates: $('check-updates'),
   addSkill: $('add-skill'), createRoot: $('create-root'), collapseAll: $('collapse-all'), exportPlugin: $('export-plugin'),
   selectionBar: $('selection-bar'),
 }
@@ -195,7 +231,9 @@ function applyState(next) {
   renderChrome()
   renderBoard({ animate: false })
   renderSelectionBar()
-  if (registryOpen) renderRegistryPanel()
+  renderNotice()
+  if (registryOpen) renderAddSheet()
+  if (updatesOpen) renderUpdatesSheet()
 }
 function buildIndex() {
   index.byId.clear(); index.children.clear(); index.skills.clear(); index.roots = []; index.ungrouped = []
@@ -246,13 +284,14 @@ function renderChrome() {
     h('span', { class: 'stat-label', text: label }),
     h('span', { class: 'stat-value', text: value === undefined ? '—' : value }))))
   renderSession()
+  renderCheckUpdates()
   ui.addSkill.textContent = t('addSkill')
   ui.createRoot.textContent = t('newGroup')
   ui.collapseAll.textContent = t('collapseAll')
   ui.exportPlugin.textContent = t('exportPlugin')
   ui.footerNote.textContent = t('footerNote')
   const roots = state?.roots ?? {}
-  const rootLabel = (kind) => (kind === 'managed' ? t('rootManaged') : kind === 'dotnet' ? t('rootDotnet') : kind === 'workspaces' ? t('rootWorkspace') : kind)
+  const rootLabel = (kind) => (kind === 'managed' ? t('rootManaged') : kind === 'workspaces' ? t('rootWorkspace') : kind)
   const rootEntries = Object.entries(roots).filter(([, value]) => (typeof value === 'string' && value !== '') || (Array.isArray(value) && value.length > 0))
   ui.roots.replaceChildren(
     h('h2', { text: t('rootsHeading') }),
@@ -260,6 +299,17 @@ function renderChrome() {
       h('dt', { text: rootLabel(kind) }),
       h('dd', { text: Array.isArray(value) ? value.join('  ·  ') : value })))),
   )
+}
+
+/** Header entry to the updates sheet; the count comes from the last check. */
+function renderCheckUpdates() {
+  if (ui.checkUpdates === null || ui.checkUpdates === undefined) return
+  const count = updatableCount()
+  ui.checkUpdates.textContent = updatesBusy
+    ? t('checkUpdatesBusy')
+    : count > 0 ? t('checkUpdatesShort', { n: count }) : t('checkUpdates')
+  ui.checkUpdates.classList.toggle('is-attention', count > 0)
+  ui.checkUpdates.disabled = updatesBusy
 }
 function renderSession() {
   const session = state?.session
@@ -415,6 +465,8 @@ function showToast(text) {
   if (element === null) {
     element = document.createElement('div')
     element.id = 'smk-toast'
+    element.setAttribute('role', 'status')
+    element.setAttribute('aria-live', 'polite')
     document.body.append(element)
   }
   element.textContent = text
@@ -1889,16 +1941,40 @@ function isDescendant(candidateId, ancestorId) {
   return false
 }
 
-// ---------------------------------------------------------------- registry sheet
+// ---------------------------------------------------------------- add sheet (local + registry)
 let registryOpen = false
 let registryBusy = false
 let registryCandidates = null
-let registryRemovePending = null
-function openRegistry() {
+let addTab = 'local'
+let localScan = null
+let localBusy = false
+let localScanAt = 0
+const NOTICE_KEY = 'skills-manager:local-notice'
+
+/** The first-run hint is remembered for a day, so switching panels is quiet. */
+function localNoticeHidden(count) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NOTICE_KEY) ?? 'null')
+    if (stored === null || typeof stored !== 'object') return false
+    if (Date.now() - Number(stored.at) > 24 * 60 * 60 * 1000) return false
+    return count <= Number(stored.count)
+  } catch {
+    return false
+  }
+}
+function rememberLocalNotice(count) {
+  try {
+    localStorage.setItem(NOTICE_KEY, JSON.stringify({ count, at: Date.now() }))
+  } catch {
+    // Private modes may refuse storage; the hint still has a close button.
+  }
+}
+
+function openAddSheet(tab = 'local') {
   registryOpen = true
   ui.registry.hidden = false
-  renderRegistryPanel()
-  ui.registryRef.focus()
+  setAddTab(tab)
+  focusSheet(ui.registry)
   if (!REDUCED) {
     motion(ui.registry.querySelector('.sheet-backdrop'), { opacity: [0, 1], duration: 200 })
     motion(ui.registry.querySelector('.sheet'), { opacity: [0, 1], scale: [0.97, 1], y: [14, 0], duration: 280, ease: 'outCubic' })
@@ -1907,20 +1983,335 @@ function openRegistry() {
 function closeRegistry() {
   if (!registryOpen) return
   registryOpen = false
-  const finish = () => { ui.registry.hidden = true }
+  const finish = () => { ui.registry.hidden = true; releaseSheetFocus() }
   if (REDUCED) { finish(); return }
   motion(ui.registry.querySelector('.sheet'), { opacity: 0, scale: 0.98, y: 10, duration: 160, ease: 'inQuad' })
   motion(ui.registry.querySelector('.sheet-backdrop'), { opacity: 0, duration: 160, onComplete: finish })
 }
-function renderRegistryPanel() {
-  ui.registryHeading.textContent = t('registryHeading')
-  ui.registryHint.textContent = t('registryHint')
+
+// One focus owner for both sheets: remember the opener, make the page inert,
+// and keep Tab inside the dialog.
+const INERT_BACKGROUND = ['.app', '#add-skill', '#create-root']
+let sheetOpener = null
+function focusSheet(layer) {
+  if (sheetOpener === null) {
+    sheetOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }
+  document.body.classList.add('sheet-open')
+  for (const selector of INERT_BACKGROUND) {
+    const element = document.querySelector(selector)
+    if (element !== null) element.inert = true
+  }
+  const box = layer.querySelector('.sheet')
+  if (box !== null) {
+    if (box.getAttribute('tabindex') === null) box.setAttribute('tabindex', '-1')
+    box.focus({ preventScroll: true })
+  }
+}
+function releaseSheetFocus() {
+  if (registryOpen || updatesOpen) return
+  document.body.classList.remove('sheet-open')
+  for (const selector of INERT_BACKGROUND) {
+    const element = document.querySelector(selector)
+    if (element !== null) element.inert = false
+  }
+  const opener = sheetOpener
+  sheetOpener = null
+  // A re-render can detach the notice CTA that opened the sheet; fall back to a
+  // stable page control rather than dropping focus on <body>.
+  const target = opener !== null && opener.isConnected
+    ? opener
+    : (document.getElementById('add-skill') ?? document.getElementById('check-updates'))
+  if (target !== null) target.focus({ preventScroll: true })
+}
+function trapTab(event, layer) {
+  const nodes = [...layer.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')]
+    .filter((element) => element.getClientRects().length > 0)
+  if (nodes.length === 0) return
+  const first = nodes[0]
+  const last = nodes[nodes.length - 1]
+  const active = document.activeElement
+  if (active === null || !layer.contains(active)) {
+    event.preventDefault()
+    first.focus()
+    return
+  }
+  if (event.shiftKey && (active === first || active === layer.querySelector('.sheet'))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+/** Keep keyboard focus inside a sheet whose clicked control was re-rendered. */
+function keepSheetFocus(layer) {
+  if (layer.hidden) return
+  if (document.activeElement !== null && document.activeElement !== document.body) return
+  const box = layer.querySelector('.sheet')
+  if (box !== null) box.focus({ preventScroll: true })
+}
+function applyAddTab(tab) {
+  addTab = tab === 'registry' ? 'registry' : 'local'
+  ui.paneLocal.hidden = addTab !== 'local'
+  ui.paneRegistry.hidden = addTab !== 'registry'
+  for (const [button, name] of [[ui.tabLocal, 'local'], [ui.tabRegistry, 'registry']]) {
+    if (button === null) continue
+    const active = addTab === name
+    button.classList.toggle('is-on', active)
+    button.setAttribute('aria-selected', active ? 'true' : 'false')
+    button.setAttribute('tabindex', active ? '0' : '-1')
+    button.setAttribute('aria-controls', name === 'local' ? 'pane-local' : 'pane-registry')
+  }
+}
+function setAddTab(tab) {
+  applyAddTab(tab)
+  renderAddSheet()
+  if (addTab === 'registry') ui.registryRef.focus()
+  else if (!localBusy && (localScan === null || Date.now() - localScanAt > 15000)) void refreshLocalScan()
+}
+function renderAddSheet() {
+  ui.registryHeading.textContent = t('addSkillHeading')
+  ui.registryHint.textContent = addTab === 'local' ? t('localHint') : t('registryHint')
+  ui.tabLocal.textContent = t('addTabLocal')
+  ui.tabRegistry.textContent = t('addTabRegistry')
   ui.registryRef.placeholder = t('registryRefPlaceholder')
   ui.registryScan.textContent = t('registryScan')
   ui.registryPopular.textContent = t('registryPopular')
+  ui.tabLocal.setAttribute('aria-controls', 'pane-local')
+  ui.tabRegistry.setAttribute('aria-controls', 'pane-registry')
+  ui.paneLocal.setAttribute('aria-labelledby', 'tab-local')
+  ui.paneRegistry.setAttribute('aria-labelledby', 'tab-registry')
+  applyAddTab(addTab)
   renderRegistryRows()
-  renderRegistryInstalled()
+  renderLocalScan()
+  keepSheetFocus(ui.registry)
 }
+
+// ------------------------------------------------ local agent directories
+function setLocalStatus(text, kind) {
+  ui.localStatus.textContent = String(text ?? '')
+  ui.localStatus.dataset.kind = kind ?? ''
+}
+function localSummaryText(scan = localScan) {
+  const available = (scan?.sources ?? []).filter((source) => source.available && source.count > 0)
+  const skills = scan?.skills ?? []
+  return t('localFound', {
+    sources: available.length,
+    skills: skills.length,
+    importable: skills.filter((skill) => skill.existing === null || skill.existing === undefined).length,
+  })
+}
+function importableLocalCount() {
+  return (localScan?.skills ?? []).filter((skill) => skill.existing === null || skill.existing === undefined).length
+}
+async function refreshLocalScan(force = false, silent = false) {
+  if (localBusy) return true
+  if (!force && localScan !== null && Date.now() - localScanAt < 15000) { renderLocalScan(); return true }
+  localBusy = true
+  if (!silent) setLocalStatus(t('localScanning'), 'busy')
+  renderLocalScan()
+  let ok = true
+  try {
+    const data = await request('api/local/scan')
+    localScan = data
+    localScanAt = Date.now()
+    const available = new Set((data.skills ?? [])
+      .filter((skill) => skill.existing === null || skill.existing === undefined)
+      .map((skill) => `${skill.sourceId}:${skill.slug}`))
+    for (const key of [...localPicked]) if (!available.has(key)) localPicked.delete(key)
+    if (!silent) {
+      const problems = Array.isArray(data.problems) ? data.problems.length : 0
+      const suffix = problems > 0 ? ` ${t('localProblems', { n: problems })}` : ''
+      setLocalStatus(localSummaryText(data) + suffix, 'ok')
+    }
+  } catch (error) {
+    ok = false
+    setLocalStatus(messageOf(error), 'error')
+  } finally {
+    localBusy = false
+    renderLocalScan()
+    renderNotice()
+  }
+  return ok
+}
+function localSourceChips() {
+  const available = (localScan?.sources ?? []).filter((source) => source.available && source.count > 0)
+  if (available.length === 0) return []
+  return [
+    h('span', { class: 'local-source-title', text: t('localDetected') }),
+    ...available.map((source) => h('span', {
+      class: 'local-source-chip', attrs: { title: source.dir },
+      text: `${source.label} · ${source.count}`,
+    })),
+  ]
+}
+const localPicked = new Set()
+function localRescanButton() {
+  return h('button', {
+    class: 'btn btn-small', text: t('localRescan'), attrs: { type: 'button', disabled: localBusy ? '' : undefined },
+    on: { click: () => { void refreshLocalScan(true) } },
+  })
+}
+function selectedLocalPicks() {
+  return (localScan?.skills ?? [])
+    .filter((skill) => (skill.existing === null || skill.existing === undefined) && localPicked.has(`${skill.sourceId}:${skill.slug}`))
+    .map((skill) => ({ source: skill.sourceId, slug: skill.slug }))
+}
+function updateLocalImportSelection() {
+  const button = ui.localActions.querySelector('[data-import-selected]')
+  if (button === null) return
+  const count = selectedLocalPicks().length
+  button.textContent = count > 0 ? `${t('localImportSelected')} (${count})` : t('localImportSelected')
+  button.disabled = localBusy || count === 0
+}
+function renderLocalScan() {
+  if (ui.localSources === null || ui.localResults === null) return
+  ui.localSources.replaceChildren(...localSourceChips())
+  ui.localResults.replaceChildren()
+  ui.localActions.replaceChildren()
+  ui.localNote.textContent = t('localNote', { path: state?.paths?.managed ?? '' })
+  if (localScan === null) {
+    ui.localActions.append(localRescanButton())
+    keepSheetFocus(ui.registry)
+    return
+  }
+  const skills = localScan.skills ?? []
+  if (skills.length === 0) {
+    ui.localResults.append(h('p', { class: 'empty-desc', text: t('localNone') }))
+    ui.localActions.append(localRescanButton())
+    keepSheetFocus(ui.registry)
+    return
+  }
+  ui.localResults.append(h('div', { class: 'registry-row registry-row-head' },
+    h('span', { class: 'registry-check' }),
+    h('span', { class: 'registry-name', text: t('registryName') }),
+    h('span', { class: 'registry-source', text: t('registrySource') }),
+    h('span', { class: 'registry-desc', text: t('registryDescription') }),
+    h('span', { class: 'registry-action' })))
+  const isImportable = (skill) => skill.existing === null || skill.existing === undefined
+  const sorted = [...skills].sort((left, right) => {
+    const leftExisting = isImportable(left) ? 0 : 1
+    const rightExisting = isImportable(right) ? 0 : 1
+    return leftExisting - rightExisting || String(left.name).localeCompare(String(right.name))
+  })
+  const importable = sorted.filter(isImportable)
+  const existingSkills = sorted.filter((skill) => !isImportable(skill))
+  let importableHeader = false
+  let existingHeader = false
+  for (const skill of sorted) {
+    const existing = !isImportable(skill)
+    const key = `${skill.sourceId}:${skill.slug}`
+    if (!existing && !importableHeader) {
+      ui.localResults.append(h('div', { class: 'local-section', text: t('localSectionImportable', { n: importable.length }) }))
+      importableHeader = true
+    }
+    if (existing && !existingHeader) {
+      ui.localResults.append(h('div', { class: 'local-section', text: t('localSectionExisting', { n: existingSkills.length }) }))
+      existingHeader = true
+    }
+    const checkbox = h('input', {
+      attrs: { type: 'checkbox', 'aria-label': skill.name, disabled: existing || localBusy ? '' : undefined },
+      dataset: { key },
+      on: {
+        change: (event) => {
+          if (event.currentTarget.checked) localPicked.add(key)
+          else localPicked.delete(key)
+          updateLocalImportSelection()
+        },
+      },
+    })
+    checkbox.checked = !existing && localPicked.has(key)
+    const sourceText = skill.alsoIn !== undefined && skill.alsoIn.length > 0
+      ? `${skill.label} · ${t('localAlso', { names: skill.alsoIn.join(', ') })}`
+      : skill.label
+    const action = existing
+      ? h('span', { class: 'status-chip is-muted', text: skill.existing === 'imported' ? t('localImportedBadge') : t('localExisting') })
+      : h('button', {
+        class: 'btn btn-small', text: t('localImport'), attrs: { type: 'button', disabled: localBusy ? '' : undefined },
+        on: { click: () => { void importLocalPicks([{ source: skill.sourceId, slug: skill.slug }]) } },
+      })
+    ui.localResults.append(h('div', { class: 'registry-row' },
+      h('span', { class: 'registry-check' }, checkbox),
+      h('span', { class: 'registry-name mono', attrs: { title: skill.name }, text: skill.name }),
+      h('span', { class: 'registry-source mono', attrs: { title: skill.path }, text: sourceText }),
+      h('span', { class: 'registry-desc', attrs: { title: skill.description ?? '' }, text: skill.description ?? '' }),
+      h('span', { class: 'registry-action' }, action)))
+  }
+  const selectedButton = h('button', {
+    class: 'btn btn-small', attrs: { type: 'button' }, text: t('localImportSelected'),
+    dataset: { importSelected: '1' },
+    on: { click: () => { void importSelectedLocal() } },
+  })
+  const allButton = h('button', {
+    class: 'btn btn-small btn-accent', text: t('localImportAll'),
+    attrs: { type: 'button', disabled: localBusy || importable.length === 0 ? '' : undefined },
+    on: { click: () => { void importLocalPicks(importable.map((skill) => ({ source: skill.sourceId, slug: skill.slug }))) } },
+  })
+  ui.localActions.append(localRescanButton(), selectedButton, allButton)
+  updateLocalImportSelection()
+  keepSheetFocus(ui.registry)
+}
+async function importSelectedLocal() {
+  const picks = selectedLocalPicks()
+  if (picks.length === 0) { setLocalStatus(t('localNothingSelected'), 'warn'); return }
+  await importLocalPicks(picks)
+}
+async function importLocalPicks(picks) {
+  if (localBusy || picks.length === 0) return
+  localBusy = true
+  setLocalStatus(t('localImporting'), 'busy')
+  renderLocalScan()
+  let message = ''
+  let kind = 'ok'
+  try {
+    const data = await request('api/local/import', { picks })
+    if (data.state) {
+      // Open the import group so the new cards are visible right away.
+      const group = (data.state.groups ?? []).find((entry) => entry.name === '本机导入')
+      if (group !== undefined) openGroups.add(group.id)
+      applyState(data.state)
+    }
+    const imported = Array.isArray(data.imported) ? data.imported.length : 0
+    const skipped = Array.isArray(data.skipped) ? data.skipped : []
+    message = t('localImported', { n: imported })
+    if (skipped.length > 0) {
+      kind = 'warn'
+      const why = skipped.slice(0, 2).map((entry) => `${entry.name ?? entry.slug}: ${entry.error ?? ''}`.trim()).join('; ')
+      message += ` ${t('localSkipped', { n: skipped.length, why })}`
+    }
+    for (const pick of picks) localPicked.delete(`${pick.source}:${pick.slug}`)
+    showToast(message)
+    localScan = null
+    localScanAt = 0
+  } catch (error) {
+    kind = 'error'
+    message = messageOf(error)
+  } finally {
+    localBusy = false
+  }
+  const rescanned = await refreshLocalScan(true, true)
+  setLocalStatus(rescanned ? message : `${message} ${t('localScanFailed')}`, rescanned ? kind : 'warn')
+  renderLocalScan()
+  renderNotice()
+}
+function renderNotice() {
+  if (ui.notice === null || ui.notice === undefined) return
+  const count = importableLocalCount()
+  if (count === 0 || localNoticeHidden(count)) { ui.notice.replaceChildren(); return }
+  ui.notice.replaceChildren(h('div', { class: 'notice' },
+    h('span', { class: 'notice-text', text: t('noticeLocal', { n: count }) }),
+    h('button', {
+      class: 'btn btn-small btn-accent', attrs: { type: 'button' }, text: t('noticeReview'),
+      on: { click: () => openAddSheet('local') },
+    }),
+    h('button', {
+      class: 'banner-x', attrs: { type: 'button', 'aria-label': t('dismiss'), title: t('dismiss') }, text: '×',
+      on: { click: () => { rememberLocalNotice(count); renderNotice() } },
+    })))
+}
+
+// ------------------------------------------------ skills.sh / GitHub
 function setRegistryStatus(text, kind) {
   ui.registryStatus.textContent = String(text ?? '')
   ui.registryStatus.dataset.kind = kind ?? ''
@@ -1977,15 +2368,24 @@ async function installRegistrySkills(picks) {
     const groups = new Map()
     for (const pick of picks) { const list = groups.get(pick.ref) ?? []; list.push(pick.slug); groups.set(pick.ref, list) }
     let installed = 0
+    const skipped = []
     let lastState = null
     for (const [ref, slugs] of groups) {
       const data = await request('api/registry/install', { ref, slugs })
       installed += Array.isArray(data.installed) ? data.installed.length : 0
+      if (Array.isArray(data.skipped)) skipped.push(...data.skipped)
       if (data.state) lastState = data.state
     }
     if (lastState) applyState(lastState)
-    setRegistryStatus(t('registryInstalledDone', { n: installed }), 'ok')
-    renderRegistryPanel()
+    let message = t('registryInstalledDone', { n: installed })
+    if (skipped.length > 0) {
+      message += ` ${t('localSkipped', { n: skipped.length, why: skipped.slice(0, 3).map((entry) => entry.name ?? entry.slug).join(', ') })}`
+    }
+    setRegistryStatus(message, skipped.length > 0 ? 'warn' : 'ok')
+    // The new skills are now "already present" in a local scan.
+    localScan = null
+    localScanAt = 0
+    renderAddSheet()
   } catch (error) {
     setRegistryStatus(messageOf(error), 'error')
   } finally {
@@ -2024,33 +2424,219 @@ async function registryPopular() {
     renderRegistryRows()
   } catch (error) { setRegistryStatus(messageOf(error), 'error') } finally { registryBusy = false }
 }
-function renderRegistryInstalled() {
-  const entries = Array.isArray(state?.registry?.skills) ? state.registry.skills : []
-  ui.registryInstalled.replaceChildren(h('h3', { class: 'registry-sub', text: t('registryInstalledHeading') }))
-  if (entries.length === 0) { ui.registryInstalled.append(h('p', { class: 'empty-desc', text: t('registryNoneInstalled') })); return }
-  for (const entry of entries) {
-    const pending = registryRemovePending === entry.slug
-    ui.registryInstalled.append(registryEntryRow({
-      checkbox: false, slug: entry.slug, name: entry.slug, source: entry.source, description: entry.description,
-      button: h('button', {
-        class: 'btn btn-small' + (pending ? ' btn-danger' : ''), attrs: { type: 'button' },
-        text: pending ? t('registryRemoveConfirm') : t('registryRemove'),
-        on: { click: () => { void removeRegistrySkill(entry.slug, pending) } },
-      }),
+
+// ---------------------------------------------------------------- updates sheet
+let updatesOpen = false
+let updatesBusy = false
+let updateRemovePending = null
+
+const UPDATE_LABEL = {
+  current: 'updatesCurrent',
+  update: 'updatesUpdate',
+  missing: 'updatesMissing',
+  gone: 'updatesGone',
+  error: 'updatesError',
+  unknown: 'updatesIdle',
+}
+function updatableCount() {
+  const counts = state?.updates?.counts
+  return Number.isFinite(counts?.updatable) ? counts.updatable : 0
+}
+function importedEntries() {
+  return Array.isArray(state?.registry?.skills) ? state.registry.skills : []
+}
+function updateStatusOf(entry) {
+  return entry?.update?.status ?? 'unknown'
+}
+function sourceLabelOf(entry) {
+  if (entry?.origin?.kind === 'local') {
+    const agent = typeof entry.origin.agent === 'string' && entry.origin.agent !== '' ? entry.origin.agent : (entry.origin.sourceId ?? '')
+    return `${t('localOrigin')} · ${agent}`
+  }
+  return entry?.source ?? ''
+}
+function openUpdates() {
+  updatesOpen = true
+  updateRemovePending = null
+  ui.updates.hidden = false
+  renderUpdatesSheet()
+  focusSheet(ui.updates)
+  if (!REDUCED) {
+    motion(ui.updates.querySelector('.sheet-backdrop'), { opacity: [0, 1], duration: 200 })
+    motion(ui.updates.querySelector('.sheet'), { opacity: [0, 1], scale: [0.97, 1], y: [14, 0], duration: 280, ease: 'outCubic' })
+  }
+  if ((state?.updates?.checkedAt ?? null) === null && importedEntries().length > 0 && !updatesBusy) void checkForUpdates()
+}
+function closeUpdates() {
+  if (!updatesOpen) return
+  updatesOpen = false
+  updateRemovePending = null
+  const finish = () => { ui.updates.hidden = true; releaseSheetFocus() }
+  if (REDUCED) { finish(); return }
+  motion(ui.updates.querySelector('.sheet'), { opacity: 0, scale: 0.98, y: 10, duration: 160, ease: 'inQuad' })
+  motion(ui.updates.querySelector('.sheet-backdrop'), { opacity: 0, duration: 160, onComplete: finish })
+}
+function setUpdatesStatus(text, kind) {
+  ui.updatesStatus.textContent = String(text ?? '')
+  ui.updatesStatus.dataset.kind = kind ?? ''
+}
+function lastCheckedText() {
+  const checkedAt = state?.updates?.checkedAt
+  if (typeof checkedAt !== 'string' || checkedAt === '') return t('updatesNever')
+  return t('updatesLastChecked', { time: new Date(checkedAt).toLocaleString() })
+}
+function updateActionButton(entry, label) {
+  return h('button', {
+    class: 'btn btn-small', attrs: { type: 'button', disabled: updatesBusy ? '' : undefined }, text: label,
+    on: { click: () => { void applyUpdatePicks([entry.slug]) } },
+  })
+}
+function renderUpdatesSheet() {
+  ui.updatesHeading.textContent = t('updatesHeading')
+  ui.updatesHint.textContent = t('updatesHint')
+  ui.updatesStatus.textContent = updatesBusy ? t('updatesChecking') : lastCheckedText()
+  ui.updatesStatus.dataset.kind = updatesBusy ? 'busy' : ''
+  ui.updatesActions.replaceChildren()
+  ui.updatesResults.replaceChildren()
+  ui.updatesNote.textContent = t('updatesNote', { path: state?.paths?.backups ?? '' })
+  const entries = importedEntries()
+  const count = updatableCount()
+  const entriesWithUpdates = entries.filter((entry) => updateStatusOf(entry) === 'update')
+  ui.updatesActions.append(
+    h('button', {
+      class: 'btn btn-small', attrs: { type: 'button', disabled: updatesBusy ? '' : undefined }, text: t('checkUpdates'),
+      on: { click: () => { void checkForUpdates() } },
+    }),
+    h('button', {
+      class: 'btn btn-small btn-accent', text: t('updateAll', { n: count }),
+      attrs: { type: 'button', disabled: updatesBusy || count === 0 ? '' : undefined },
+      on: { click: () => { void applyUpdatePicks(entriesWithUpdates.map((entry) => entry.slug)) } },
     }))
+  if (entries.length === 0) {
+    ui.updatesResults.append(h('p', { class: 'empty-desc', text: t('updatesNone') }))
+    keepSheetFocus(ui.updates)
+    return
+  }
+  ui.updatesResults.append(h('div', { class: 'registry-row registry-row-head update-row' },
+    h('span', { class: 'registry-check' }),
+    h('span', { class: 'registry-name', text: t('registryName') }),
+    h('span', { class: 'registry-source', text: t('registrySource') }),
+    h('span', { class: 'update-status', text: t('updatesColumnStatus') }),
+    h('span', { class: 'registry-desc', text: t('registryDescription') }),
+    h('span', { class: 'update-actions' })))
+  for (const entry of entries) {
+    const status = updateStatusOf(entry)
+    const pending = updateRemovePending === entry.slug
+    const chip = h('span', {
+      class: `status-chip is-${status}`,
+      attrs: { title: entry.update?.error ?? '' },
+      text: t(UPDATE_LABEL[status] ?? UPDATE_LABEL.unknown),
+    })
+    ui.updatesResults.append(h('div', { class: 'registry-row update-row' },
+      h('span', { class: 'registry-check' }),
+      h('span', { class: 'registry-name mono', attrs: { title: entry.name }, text: entry.name }),
+      h('span', {
+        class: 'registry-source mono',
+        attrs: { title: entry.origin?.kind === 'local' ? entry.origin.path : (entry.source ?? '') },
+        text: sourceLabelOf(entry),
+      }),
+      h('span', { class: 'update-status' }, chip),
+      h('span', { class: 'registry-desc', attrs: { title: entry.description ?? '' }, text: entry.description ?? '' }),
+      h('span', { class: 'update-actions' },
+        status === 'update' ? updateActionButton(entry, t('updateOne')) : null,
+        h('button', {
+          class: 'btn btn-small' + (pending ? ' btn-danger' : ''), attrs: { type: 'button', disabled: updatesBusy ? '' : undefined },
+          text: pending ? t('registryRemoveConfirm') : t('registryRemove'),
+          on: { click: () => { void removeImportedSkill(entry.slug, pending) } },
+        }))))
+  }
+  keepSheetFocus(ui.updates)
+}
+async function checkForUpdates() {
+  if (updatesBusy) return
+  updatesBusy = true
+  renderCheckUpdates()
+  if (updatesOpen) renderUpdatesSheet()
+  let message = ''
+  let kind = 'ok'
+  try {
+    const data = await request('api/updates/check', {})
+    if (data.state) applyState(data.state)
+    message = t('updatesChecked', { n: data.counts?.updatable ?? 0 })
+    if ((data.counts?.error ?? 0) > 0) {
+      kind = 'warn'
+      message += ` ${t('updatesFailedCount', { n: data.counts.error })}`
+    }
+  } catch (error) {
+    kind = 'error'
+    message = messageOf(error)
+  } finally {
+    updatesBusy = false
+  }
+  renderCheckUpdates()
+  if (updatesOpen) {
+    renderUpdatesSheet()
+    setUpdatesStatus(message, kind)
   }
 }
-async function removeRegistrySkill(slug, confirmed) {
-  if (!confirmed) { registryRemovePending = slug; renderRegistryInstalled(); return }
-  if (registryBusy) return
-  registryBusy = true
+async function applyUpdatePicks(slugs) {
+  if (updatesBusy || slugs.length === 0) return
+  updatesBusy = true
+  renderCheckUpdates()
+  if (updatesOpen) renderUpdatesSheet()
+  if (updatesOpen) setUpdatesStatus(t('updating'), 'busy')
+  let message = ''
+  let kind = 'ok'
+  try {
+    const data = await request('api/updates/apply', { slugs })
+    if (data.state) applyState(data.state)
+    const updated = Array.isArray(data.updated) ? data.updated.length : 0
+    const failed = Array.isArray(data.failed) ? data.failed : []
+    message = t('updated', { n: updated })
+    if (failed.length > 0) {
+      kind = 'warn'
+      const why = failed.slice(0, 2).map((entry) => `${entry.slug}: ${entry.error ?? ''}`.trim()).join('; ')
+      message += ` ${t('updateFailed', { n: failed.length, why })}`
+    }
+    showToast(message)
+    localScan = null
+    localScanAt = 0
+  } catch (error) {
+    kind = 'error'
+    message = messageOf(error)
+  } finally {
+    updatesBusy = false
+  }
+  renderCheckUpdates()
+  if (updatesOpen) {
+    renderUpdatesSheet()
+    setUpdatesStatus(message, kind)
+  }
+  await refreshLocalScan(true, true)
+}
+async function removeImportedSkill(slug, confirmed) {
+  if (!confirmed) { updateRemovePending = slug; if (updatesOpen) renderUpdatesSheet(); return }
+  if (updatesBusy) return
+  updatesBusy = true
+  if (updatesOpen) {
+    renderUpdatesSheet()
+    setUpdatesStatus(t('removing'), 'busy')
+  }
   try {
     const data = await request('api/registry/remove', { slug })
-    registryRemovePending = null
     if (data.state) applyState(data.state)
-    renderRegistryPanel()
-    setRegistryStatus(t('registryRemoved', { name: slug }), 'ok')
-  } catch (error) { setRegistryStatus(messageOf(error), 'error') } finally { registryBusy = false }
+    updateRemovePending = null
+    showToast(t('updatesRemoved', { name: slug }))
+    localScan = null
+    localScanAt = 0
+  } catch (error) {
+    if (updatesOpen) setUpdatesStatus(messageOf(error), 'error')
+  } finally {
+    updatesBusy = false
+  }
+  renderCheckUpdates()
+  if (updatesOpen) renderUpdatesSheet()
+  await refreshLocalScan(true, true)
 }
 
 // ---------------------------------------------------------------- boot
@@ -2061,6 +2647,24 @@ async function load() {
   try {
     const data = await request(apiPath('api/state'))
     applyState(data.state ?? data)
+    // The local scan is a hint, not part of the manager state: a slow or broken
+    // other-agent directory must never delay the board itself.
+    void (async () => {
+      try {
+        const scanned = await request('api/local/scan')
+        if (scanned !== null && scanned.ok === true) {
+          localScan = scanned
+          localScanAt = Date.now()
+          const problems = Array.isArray(scanned.problems) ? scanned.problems.length : 0
+          const suffix = problems > 0 ? ` ${t('localProblems', { n: problems })}` : ''
+          setLocalStatus(localSummaryText(scanned) + suffix, 'ok')
+          renderLocalScan()
+          renderNotice()
+        }
+      } catch {
+        // The add sheet reports the failure when the user opens it.
+      }
+    })()
   } catch (error) {
     loadError = true
     ui.board.replaceChildren(h('div', { class: 'empty-card' },
@@ -2118,7 +2722,7 @@ ui.board.addEventListener('drop', (event) => {
   ui.board.classList.remove('is-drop-root')
   if (item !== null) void applyMove(item, null)
 })
-ui.addSkill.addEventListener('click', openRegistry)
+ui.addSkill.addEventListener('click', () => openAddSheet('local'))
 ui.createRoot.addEventListener('click', () => openNameModal({ title: t('newGroup') }))
 ui.collapseAll.addEventListener('click', collapseEverything)
 // One click: download the plugin zip the recipient can unzip and add locally.
@@ -2131,14 +2735,30 @@ ui.exportPlugin.addEventListener('click', () => {
   target.click()
   target.remove()
 })
+ui.checkUpdates.addEventListener('click', openUpdates)
 ui.registryClose.addEventListener('click', closeRegistry)
+ui.tabLocal.addEventListener('click', () => setAddTab('local'))
+ui.tabRegistry.addEventListener('click', () => setAddTab('registry'))
+ui.addTabs.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  const next = addTab === 'local' ? 'registry' : 'local'
+  setAddTab(next)
+  ;(next === 'local' ? ui.tabLocal : ui.tabRegistry).focus()
+})
 ui.registryForm.addEventListener('submit', (event) => { event.preventDefault(); void registryScan() })
 ui.registryPopular.addEventListener('click', () => { void registryPopular() })
-ui.registry.addEventListener('click', (event) => {
-  if (event.target instanceof Element && event.target.closest('.sheet') !== null) return
-  closeRegistry()
-})
+// Close only on the backdrop itself. A row action re-renders the sheet and the
+// clicked control is detached before the click bubbles to this layer.
+ui.registry.querySelector('.sheet-backdrop').addEventListener('click', closeRegistry)
+ui.updatesClose.addEventListener('click', closeUpdates)
+ui.updates.querySelector('.sheet-backdrop').addEventListener('click', closeUpdates)
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') {
+    const layer = updatesOpen ? ui.updates : registryOpen ? ui.registry : null
+    if (layer !== null) trapTab(event, layer)
+    return
+  }
   if (event.key !== 'Escape') return
   if (modalState !== null) { closeModal(); return }
   if (selectMode) { setSelectMode(false); return }
@@ -2147,6 +2767,7 @@ document.addEventListener('keydown', (event) => {
     closeFan()
     return
   }
+  if (updatesOpen) { closeUpdates(); return }
   if (registryOpen) closeRegistry()
 })
 window.addEventListener('message', (event) => {

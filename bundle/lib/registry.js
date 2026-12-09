@@ -10,11 +10,11 @@
  * @module dsh-skills-manager/registry
  */
 
-import { createHash } from 'node:crypto'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { join, posix, sep } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { readTar, repositoryPath } from './archive.js'
+import { SKILL_SLUG, installableRelative, normalizeRelative, writeSkillFiles } from './library.js'
 import { parseDocument } from './skills.js'
 import { paths, readJson, writeJson } from './state.js'
 
@@ -24,10 +24,12 @@ const USER_AGENT = 'dsh-skills-manager (+local desktop plugin)'
 
 /** Refuse anything that could turn a repository into a disk-filling install. */
 const LIMITS = { files: 200, fileBytes: 512 * 1024, totalBytes: 4 * 1024 * 1024 }
+/** Archive download and unpack bounds; a skill repository is never this large. */
+const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+const MAX_UNPACKED_BYTES = 64 * 1024 * 1024
 
 const OWNER = /^[A-Za-z0-9_.-]{1,80}$/
 const SLUG = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/
-const RELATIVE = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/
 
 /** Site paths that are navigation, never `owner/repo/skill`. */
 const NAVIGATION = new Set(['topic', 'agent', 'packs', 'docs', 'p', 'site', 'official', 'audits', 'security', 'b', 'api', 'trending', 'hot', 'about', 'contact', 'privacy', 'terms', 'login'])
@@ -80,12 +82,15 @@ export async function fetchRepository(repository, options = {}) {
   })
   if (response.status === 404) throw new Error(`仓库不存在或不可公开访问：${repository.owner}/${repository.repo}`)
   if (!response.ok) throw new Error(`下载仓库失败：HTTP ${response.status}`)
+  const announced = Number(response.headers.get('content-length'))
+  if (Number.isFinite(announced) && announced > MAX_ARCHIVE_BYTES) throw new Error('仓库归档过大')
   const archive = Buffer.from(await response.arrayBuffer())
+  if (archive.length > MAX_ARCHIVE_BYTES) throw new Error('仓库归档过大')
   let unpacked
   try {
-    unpacked = gunzipSync(archive)
+    unpacked = gunzipSync(archive, { maxOutputLength: MAX_UNPACKED_BYTES })
   } catch {
-    throw new Error('仓库归档不是有效的 gzip 包')
+    throw new Error('仓库归档不是有效的 gzip 包，或解压后过大')
   }
   return readTar(unpacked).map((file) => ({ path: repositoryPath(file.path), data: file.data }))
 }
@@ -171,53 +176,115 @@ export async function scanRepository(reference, options = {}) {
 }
 
 /**
+ * The files one scanned repository skill owns, relative to its folder.
+ *
+ * Both installation and update comparison go through this function, so a file
+ * that installation drops can never make the stored hash permanently differ
+ * from the remote one.
+ * @param skill - a folder from `collectSkillFolders`.
+ * @returns `{ relative, data }` records.
+ */
+export function skillFiles(skill) {
+  const files = []
+  for (const file of skill.entries ?? []) {
+    if (typeof file.path !== 'string' || file.data === undefined) continue
+    if (file.path !== skill.directory && !file.path.startsWith(`${skill.directory}/`)) continue
+    const relative = file.path === skill.directory ? '' : file.path.slice(skill.directory.length + 1)
+    if (relative === '') continue
+    try {
+      normalizeRelative(relative)
+    } catch {
+      continue
+    }
+    // Installation and the later disk hash must see the same set: drop OS
+    // droppings, tooling directories, and paths Windows cannot round-trip.
+    if (!installableRelative(relative)) continue
+    files.push({ relative, data: file.data })
+  }
+  // On case-insensitive filesystems `Notes.md` and `notes.md` are one file; keep
+  // the last archive entry, which is what installation would leave on disk.
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const byCanonical = new Map()
+    for (const file of files) byCanonical.set(file.relative.toLowerCase(), file)
+    return [...byCanonical.values()]
+  }
+  return files
+}
+
+/**
  * Write one skill's files into the managed store.
  * @param skill - scanned skill with repository files.
  * @param source - `owner/repo` for bookkeeping.
+ * @param origin - optional repository origin `{ owner, repo, directory }`.
+ * @param options - `replace` allows replacing an existing folder (updates only).
  * @returns The registry entry written.
  */
-export async function installSkill(skill, source) {
-  if (!SLUG.test(skill.slug)) throw new Error(`技能目录名不合法：${skill.slug}`)
-  const keep = skill.entries.filter((file) => {
-    if (file.path !== skill.directory && !file.path.startsWith(`${skill.directory}/`)) return false
-    const relative = file.path.slice(skill.directory.length + 1)
-    return relative !== '' && RELATIVE.test(relative) && !relative.split('/').includes('..')
-  })
-  if (keep.length === 0) throw new Error(`技能 ${skill.slug} 没有可安装的文件`)
-  if (keep.length > LIMITS.files) throw new Error(`技能 ${skill.slug} 文件过多（${keep.length}）`)
+export async function installSkill(skill, source, origin, options = {}) {
+  if (!SLUG.test(skill.slug) || !SKILL_SLUG.test(skill.slug)) throw new Error(`技能目录名不合法：${skill.slug}`)
+  const files = skillFiles(skill)
+  if (files.length === 0) throw new Error(`技能 ${skill.slug} 没有可安装的文件`)
+  if (files.length > LIMITS.files) throw new Error(`技能 ${skill.slug} 文件过多（${files.length}）`)
   let total = 0
-  for (const file of keep) {
-    if (file.data.length > LIMITS.fileBytes) throw new Error(`技能 ${skill.slug} 里有超大文件（${file.path}）`)
+  for (const file of files) {
+    if (file.data.length > LIMITS.fileBytes) throw new Error(`技能 ${skill.slug} 里有超大文件（${file.relative}）`)
     total += file.data.length
   }
   if (total > LIMITS.totalBytes) throw new Error(`技能 ${skill.slug} 体积过大`)
 
-  const target = join(paths().managedSkillsDir, skill.slug)
-  const root = paths().managedSkillsDir
-  if (!target.startsWith(`${root}${sep}`)) throw new Error('安装路径越界')
-  await rm(target, { recursive: true, force: true })
-  const hash = createHash('sha256')
-  for (const file of keep) {
-    const relative = file.path.slice(skill.directory.length + 1)
-    const destination = join(target, relative)
-    if (!destination.startsWith(`${target}${sep}`)) throw new Error('安装路径越界')
-    const parent = posix.dirname(relative)
-    await mkdir(parent === '.' ? target : join(target, parent), { recursive: true })
-    await writeFile(destination, file.data)
-    hash.update(`${relative}\0`)
-    hash.update(file.data)
-  }
+  const written = await writeSkillFiles(skill.slug, files, { replace: options.replace === true })
   return {
     slug: skill.slug,
     name: skill.name,
     description: skill.description,
     source,
     directory: skill.directory,
-    files: keep.length,
-    hash: hash.digest('hex').slice(0, 16),
+    files: written.files,
+    hash: written.hash,
+    origin: normalizeOrigin(origin, source, skill.directory),
     installedAt: new Date().toISOString(),
   }
 }
+
+/**
+ * Coerce bookkeeping into the current origin shape.
+ *
+ * `origin` describes where an update may come from: `{ kind: 'repo', owner,
+ * repo, directory }` for a GitHub archive, `{ kind: 'local', path, agent,
+ * sourceId }` for a copy of another agent's directory. Legacy entries without
+ * one infer the repository from `source`.
+ *
+ * @param origin - stored or freshly computed origin.
+ * @param source - `owner/repo` or a display string.
+ * @param directory - repository-relative skill folder, if any.
+ */
+export function normalizeOrigin(origin, source, directory) {
+  if (origin !== null && typeof origin === 'object') {
+    if (origin.kind === 'repo') {
+      const owner = typeof origin.owner === 'string' ? origin.owner : ''
+      const repo = typeof origin.repo === 'string' ? origin.repo : ''
+      if (OWNER.test(owner) && OWNER.test(repo)) {
+        return { kind: 'repo', owner, repo, directory: typeof origin.directory === 'string' ? origin.directory : (directory ?? '') }
+      }
+    }
+    if (origin.kind === 'local') {
+      const path = typeof origin.path === 'string' ? origin.path : ''
+      if (path !== '') {
+        return {
+          kind: 'local',
+          path,
+          agent: typeof origin.agent === 'string' ? origin.agent : '',
+          sourceId: typeof origin.sourceId === 'string' ? origin.sourceId : '',
+        }
+      }
+    }
+  }
+  const match = /^([A-Za-z0-9_.-]{1,80})\/([A-Za-z0-9_.-]{1,80})$/.exec(typeof source === 'string' ? source : '')
+  if (match !== null) {
+    return { kind: 'repo', owner: match[1], repo: match[2], directory: typeof directory === 'string' ? directory : '' }
+  }
+  return undefined
+}
+
 
 /** Read the registry bookkeeping of skills installed from the web. */
 export async function readRegistry() {
@@ -225,15 +292,19 @@ export async function readRegistry() {
   const skills = {}
   for (const [slug, value] of Object.entries(document?.skills ?? {})) {
     if (value === null || typeof value !== 'object') continue
+    const source = typeof value.source === 'string' ? value.source : ''
+    const directory = typeof value.directory === 'string' ? value.directory : ''
     skills[slug] = {
       slug,
       name: typeof value.name === 'string' ? value.name : slug,
       description: typeof value.description === 'string' ? value.description : '',
-      source: typeof value.source === 'string' ? value.source : '',
-      directory: typeof value.directory === 'string' ? value.directory : '',
+      source,
+      directory,
       files: Number.isFinite(value.files) ? value.files : 0,
       hash: typeof value.hash === 'string' ? value.hash : '',
+      origin: normalizeOrigin(value.origin, source, directory),
       installedAt: typeof value.installedAt === 'string' ? value.installedAt : '',
+      updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : '',
     }
   }
   return { version: 1, skills }

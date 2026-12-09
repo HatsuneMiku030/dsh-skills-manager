@@ -18,6 +18,7 @@
       <div class="header-side">
         <div class="stats" id="stats"></div>
         <div class="header-tools">
+          <button class="btn btn-small" id="check-updates" type="button"></button>
           <button class="btn btn-small" id="export-plugin" type="button"></button>
           <button class="btn btn-small" id="collapse-all" type="button"></button>
         </div>
@@ -26,6 +27,7 @@
     </header>
 
     <div class="banner-slot" id="banner" role="status" aria-live="polite"></div>
+    <div class="notice-slot" id="notice" role="status" aria-live="polite"></div>
 
     <main class="workspace">
       <div class="board-head" id="board-head"></div>
@@ -50,15 +52,42 @@
         <span class="sheet-hint" id="registry-hint"></span>
         <button class="sheet-x" id="registry-close" type="button" aria-label="关闭">×</button>
       </div>
-      <form class="registry-form" id="registry-form">
-        <input class="text-input mono" id="registry-ref" type="text" autocomplete="off" spellcheck="false">
-        <button class="btn" id="registry-scan" type="submit"></button>
-        <button class="btn" id="registry-popular" type="button"></button>
-      </form>
-      <p class="registry-status" id="registry-status" role="status" aria-live="polite"></p>
-      <div class="registry-results" id="registry-results"></div>
-      <div class="registry-actions" id="registry-actions"></div>
-      <div class="registry-installed" id="registry-installed"></div>
+      <div class="tabs" id="add-tabs" role="tablist">
+        <button class="tab" id="tab-local" type="button" role="tab" data-tab="local"></button>
+        <button class="tab" id="tab-registry" type="button" role="tab" data-tab="registry"></button>
+      </div>
+      <div class="tab-page" id="pane-local" role="tabpanel">
+        <p class="registry-status" id="local-status" role="status" aria-live="polite"></p>
+        <div class="local-sources" id="local-sources"></div>
+        <div class="registry-results" id="local-results"></div>
+        <div class="registry-actions" id="local-actions"></div>
+        <p class="sheet-note" id="local-note"></p>
+      </div>
+      <div class="tab-page" id="pane-registry" role="tabpanel" hidden>
+        <form class="registry-form" id="registry-form">
+          <input class="text-input mono" id="registry-ref" type="text" autocomplete="off" spellcheck="false">
+          <button class="btn" id="registry-scan" type="submit"></button>
+          <button class="btn" id="registry-popular" type="button"></button>
+        </form>
+        <p class="registry-status" id="registry-status" role="status" aria-live="polite"></p>
+        <div class="registry-results" id="registry-results"></div>
+        <div class="registry-actions" id="registry-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-layer" id="updates" hidden>
+    <div class="sheet-backdrop"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="updates-heading">
+      <div class="sheet-head">
+        <h2 id="updates-heading"></h2>
+        <span class="sheet-hint" id="updates-hint"></span>
+        <button class="sheet-x" id="updates-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="registry-status" id="updates-status" role="status" aria-live="polite"></p>
+      <div class="registry-actions" id="updates-actions"></div>
+      <div class="registry-results" id="updates-results"></div>
+      <p class="sheet-note" id="updates-note"></p>
     </div>
   </div>
 

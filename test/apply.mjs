@@ -6,12 +6,17 @@
  * Usage: node test/apply.mjs
  */
 
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const scratch = await mkdtemp(join(tmpdir(), 'dsh-skills-manager-apply-'))
 process.env.DSH_HOME = scratch
+// The external-agent scan reads the user home; point it at the scratch tree so
+// the test never looks at the machine running it.
+const fakeHome = join(scratch, 'user')
+process.env.USERPROFILE = fakeHome
+process.env.HOME = fakeHome
 
 const { apply, inject, name: pluginName } = await import('../bundle/index.js')
 const { paths } = await import('../bundle/lib/state.js')
@@ -30,6 +35,11 @@ await writeFile(join(managed, 'SKILL.md'), '---\nname: alpha-demo\ndescription: 
 const dotnet = join(paths().dotnetSkillsDir, 'beta-net')
 await mkdir(dotnet, { recursive: true })
 await writeFile(join(dotnet, 'SKILL.md'), '---\nname: beta-net\ndescription: "A .NET skill."\nlicense: MIT\n---\n\n# Beta\n\nBody.\n', 'utf8')
+// One skill that another agent installed outside the manager.
+const externalDir = join(fakeHome, '.cc-switch', 'skills', 'gamma-ext')
+await mkdir(join(externalDir, 'reference'), { recursive: true })
+await writeFile(join(externalDir, 'SKILL.md'), '---\nname: gamma-ext\ndescription: "Installed by another agent."\n---\n\n# Gamma\n\nExternal body v1.\n', 'utf8')
+await writeFile(join(externalDir, 'reference', 'notes.md'), '# external notes\n', 'utf8')
 
 const logs = []
 const disposers = []
@@ -81,6 +91,9 @@ function exchange(method, pathname, body) {
       },
       destroy() {
         reject(new Error('destroyed'))
+      },
+      resume() {
+        // The fake request is already fully buffered; draining is a no-op.
       },
     }
     const result = { status: 200, headers: {}, body: '' }
@@ -135,6 +148,8 @@ const managedGroup = state.groups.find((group) => group.name === '本地导入')
 const dotnetGroup = state.groups.find((group) => group.name === 'dotnet')
 check(managedGroup !== undefined && dotnetGroup !== undefined, 'both default groups exist')
 check(dotnetGroup.auto === false, 'the .NET group is not automatic by default')
+check(state.roots.dotnet === undefined, 'the .NET installer directory is not listed as an install root')
+check(typeof state.roots.managed === 'string' && state.roots.managed.includes('skills-manager'), 'the managed root is listed')
 check(state.session.effective.length === 1 && state.session.effective[0] === 'alpha-demo', 'a fresh conversation gets only the automatic skill')
 
 // 2. Provider gating follows the tree and the conversation's selection.
@@ -199,12 +214,18 @@ for (const [path, type] of [['/', 'text/html'], ['/app.css', 'text/css'], ['/app
   const response = await exchange('GET', `/skills-manager${path}`)
   check(response.status === 200 && String(response.headers['content-type']).includes(type), `${path} is served (${response.status})`)
 }
+const page = await exchange('GET', '/skills-manager/')
+for (const id of ['check-updates', 'notice', 'add-tabs', 'pane-local', 'pane-registry', 'updates', 'local-results', 'updates-results']) {
+  check(String(page.body).includes(`id="${id}"`), `the page carries #${id}`)
+}
 
 // 8. Bad input is rejected without a crash.
 const badJson = await exchange('POST', '/skills-manager/api/group')
 check(badJson.status === 200 || badJson.status === 400, 'an empty body does not crash')
 const unknown = await post('/skills-manager/api/set', { target: 'g-zzzzzz', enabled: true })
 check(unknown.response.status === 400, 'an unknown group is a 400')
+const oversized = await exchange('POST', '/skills-manager/api/updates/apply', { padding: 'x'.repeat(300 * 1024) })
+check(oversized.status === 413, `an oversized body answers 413 instead of hanging (${oversized.status})`)
 
 // 9. Usage tracking: the session event stream decides what counts as usage.
 await new Promise((resolve) => setTimeout(resolve, 60))
@@ -216,6 +237,38 @@ replay({ type: 'tool/result', data: { message: { toolCallId: 'c2', isError: true
 const usage = JSON.parse((await exchange('GET', '/skills-manager/api/usage?sessionId=session-usage')).body)
 check(usage.ok === true && usage.names.length === 1 && usage.names[0] === 'alpha-demo', `usage counts the successful load only (${JSON.stringify(usage.names)})`)
 check(usage.turns?.['2']?.length === 1, 'usage keeps the turn it happened on')
+
+// 10. Local scan → import → update check → update apply, through the HTTP surface.
+const localScanResponse = await exchange('GET', '/skills-manager/api/local/scan')
+const localScan = JSON.parse(localScanResponse.body)
+check(localScanResponse.status === 200 && localScan.ok === true, 'the local scan answers')
+const gamma = (localScan.skills ?? []).find((skill) => skill.name === 'gamma-ext')
+check(gamma !== undefined && gamma.existing === null, `an external skill is importable (${localScan.skills?.length ?? 0} found)`)
+if (gamma !== undefined) {
+  const imported = await post('/skills-manager/api/local/import', { picks: [{ source: gamma.sourceId, slug: gamma.slug }] })
+  check(imported.response.status === 200 && imported.parsed.ok === true, `the import answers 200 (${imported.response.status} ${imported.parsed.error ?? ''})`)
+  check(imported.parsed.imported?.length === 1, 'the import reports one skill')
+  check(imported.parsed.state.skills.some((skill) => skill.name === 'gamma-ext'), 'the imported skill joins the board')
+  check((await readFile(join(paths().managedSkillsDir, 'gamma-ext', 'reference', 'notes.md'), 'utf8')).includes('external notes'), 'supporting files are copied into the managed store')
+  const registryEntry = imported.parsed.state.registry.skills.find((entry) => entry.slug === 'gamma-ext')
+  check(registryEntry?.origin?.kind === 'local' && registryEntry.origin.agent === 'CC Switch', 'the state exposes the local origin')
+
+  let checked = await post('/skills-manager/api/updates/check', {})
+  check(checked.response.status === 200 && checked.parsed.ok === true, 'the update check answers')
+  check(checked.parsed.counts?.total === 1, `the check covers the imported skill (${checked.parsed.counts?.total})`)
+  check(checked.parsed.counts?.updatable === 0, 'an unchanged origin is not marked updatable')
+  check(checked.parsed.state.registry.skills[0]?.update?.status === 'current', 'the state carries the check result')
+
+  await writeFile(join(externalDir, 'SKILL.md'), '---\nname: gamma-ext\ndescription: "Installed by another agent."\n---\n\n# Gamma\n\nExternal body v2.\n', 'utf8')
+  checked = await post('/skills-manager/api/updates/check', {})
+  check(checked.parsed.counts?.updatable === 1, 'a changed origin is detected')
+  const applied = await post('/skills-manager/api/updates/apply', { slugs: ['gamma-ext'] })
+  check(applied.response.status === 200 && applied.parsed.ok === true, `the update applies (${applied.response.status} ${applied.parsed.error ?? ''})`)
+  check(applied.parsed.updated?.length === 1 && applied.parsed.failed?.length === 0, 'the update reports success')
+  check((await readFile(join(paths().managedSkillsDir, 'gamma-ext', 'SKILL.md'), 'utf8')).includes('v2'), 'the managed copy is replaced')
+  check((await readFile(join(paths().managedSkillsDir, 'gamma-ext', 'reference', 'notes.md'), 'utf8')).includes('external notes'), 'supporting files survive an update')
+  check(applied.parsed.state.registry.skills[0]?.update?.status === 'current', 'the update record becomes current')
+}
 
 for (const dispose of disposers.reverse()) dispose()
 await new Promise((resolve) => setTimeout(resolve, 150))

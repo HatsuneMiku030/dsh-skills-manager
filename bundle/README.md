@@ -1,9 +1,8 @@
 # Skills 管理 (dsh-skills-manager)
 
-One place to manage every **non-official** skill: the skills you imported into
-this manager, and the .NET set installed by `dsh-dotnet-skills`. Groups form a
-tree with no depth limit, each group or skill carries three inherited switches,
-and every conversation gets its own picker in the composer.
+One place to manage every **non-official** skill: import the skills other agents
+already installed, keep them current by content hash, group them in a tree with
+no depth limit, and give every conversation its own picker in the composer.
 
 ## Screenshots
 
@@ -32,14 +31,16 @@ published to every conversation by that preset, and no plugin can withhold it:
 providers can only add candidates, never subtract them.
 
 So this manager publishes its own skills. They live under
-`<dsh home>/skills-manager/skills` (imported) and
-`<dsh home>/dotnet-skills/skills` (written by the .NET installer), neither of
-which any shipped provider scans. Turning a skill off really removes it from the
-model's context; the files stay on disk.
+`<dsh home>/skills-manager/skills` (imported copies). The .NET set installed by
+`dsh-dotnet-skills` is still read and published by this manager, but that
+directory belongs to the installer and is not listed on the page as one of this
+manager's install roots. Turning a skill off really removes it from the model's
+context; the files stay on disk.
 
 Consequence to keep in mind: a skill that must also be visible to other tools
-reading `.agents/skills` cannot be managed here. Import means moving it out of
-that directory.
+reading `.agents/skills` cannot be switched off by this manager. Importing copies
+it into the managed store (the original stays where it is), so both tools can use
+it; the copy here is the one whose switches this plugin controls.
 
 ## Two storage documents
 
@@ -64,6 +65,14 @@ that directory.
 `null` means "inherit". `<dsh home>/skills-manager/sessions.json` holds the
 per-conversation selections: `{ "sessions": { "<session id>": { "mode": "auto" } } }`
 or `{ "mode": "custom", "skills": [...] }`.
+
+`<dsh home>/skills-manager/registry.json` records every imported skill: slug,
+display name, description, source string, origin (`{ kind: "repo", owner, repo,
+directory }` or `{ kind: "local", path, agent, sourceId }`), file count, content
+hash, and timestamps. `<dsh home>/skills-manager/updates.json` stores the last
+check (`{ checkedAt, entries: { <slug>: { status, checkedAt, error } } }`).
+`<dsh home>/skills-manager/backups/<slug>/<timestamp>/` keeps the five newest
+copies of a skill before it is replaced or removed.
 
 ## Inheritance rules
 
@@ -103,14 +112,74 @@ catalog so the next step of a conversation observes it.
 | Route | Purpose |
 | --- | --- |
 | `GET /skills-manager/` | The management page. |
-| `GET /skills-manager/api/state?sessionId=&cwd=` | Tree, discovered skills, resolved flags, and this conversation's effective set. |
+| `GET /skills-manager/api/state?sessionId=&cwd=` | Tree, discovered skills, resolved flags, imported skills with update status, and this conversation's effective set. |
 | `POST /skills-manager/api/group` | `create` / `rename` / `move` / `delete` a group. |
 | `POST /skills-manager/api/set` | Per-node `enabled` / `auto` / `scope`; `null` clears the override. |
 | `POST /skills-manager/api/bulk` | `{ groupId, enabled }` for a subtree, or `{ groupId, only: "<name>" }`. |
 | `POST /skills-manager/api/session` | This conversation's `{ mode: "auto" }` or `{ mode: "custom", skills: [...] }`. |
+| `GET /skills-manager/api/local/scan` | Read-only scan of the other agents' skill folders, with `existing` per row. |
+| `POST /skills-manager/api/local/import` | `{ picks: [{ source, slug }] }` copies those skills into the managed store. |
+| `POST /skills-manager/api/updates/check` | Re-read every origin and write `{ status, checkedAt, error }` per imported skill. |
+| `POST /skills-manager/api/updates/apply` | `{ slugs: [...] }` backs up and replaces those skills; an empty array means every skill marked updatable. |
+| `GET /skills-manager/api/registry/scan?ref=` | Scan a GitHub repository for installable skills. |
+| `POST /skills-manager/api/registry/install` | `{ ref, slugs }` installs from the repository archive. |
+| `POST /skills-manager/api/registry/remove` | `{ slug }` backs up and removes one imported skill. |
 
 Every answer is `{ ok, state }` on success, `{ ok: false, error }` with a 4xx on
-bad input. Writes are same-origin guarded.
+bad input. Writes are same-origin guarded. Imports and updates share one
+exclusive lock, so two backups can never race for the same folder.
+
+## Importing skills from other agents
+
+The page shows a first-run notice when another agent already has skills.
+**添加技能 → 本机扫描** lists every detected directory and one row per skill:
+
+| Agent | Directory |
+| --- | --- |
+| CC Switch | `~/.cc-switch/skills` (or `~/.agents/skills` when its storage setting is `common`) |
+| Claude Code | `~/.claude/skills` |
+| Codex | `~/.codex/skills`, including `.system` |
+| Gemini CLI | `~/.gemini/skills` |
+| Grok Build | `~/.grok/skills` |
+| OpenCode | `~/.config/opencode/skills` |
+| Hermes | `~/.hermes/skills` |
+| Pi | `~/.pi/agent/skills` |
+| MiniMax Code | `~/.minimax/skills` |
+| Copilot / CodeBuddy / WorkBuddy / Cursor | their own `skills/` folder |
+| DSH user root | `~/.dsh/skills` (`.system` skipped) |
+| Shared agents root | `~/.agents/skills` |
+
+Config-directory overrides are respected (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
+`GEMINI_CLI_HOME`, `XDG_CONFIG_HOME`, `PI_CODING_AGENT_DIR`,
+`MINIMAX_DATA_DIR`, `DSH_AGENTS_HOME`, `DSH_HOME`).
+
+The scan is read-only. Import copies the whole skill folder into
+`<dsh home>/skills-manager/skills/<name>/` in the standard layout (`SKILL.md` plus
+support files); a flat `<name>.md` becomes `<name>/SKILL.md`. The source stays
+untouched. A name that is already managed is skipped, never overwritten. Limits:
+500 files, 2 MB per file, 20 MB per skill; symbolic-link loops and `..` paths are
+refused.
+
+## Updates
+
+**检查更新** in the page header compares every imported skill with its origin by
+SHA-256 over sorted relative paths and bytes:
+
+- repository imports (`skills.sh` / GitHub) re-read the repository archive;
+- local imports re-read the original folder or flat file — CC Switch's copy,
+  Claude Code's copy, and so on.
+
+A changed origin is marked **可更新**. **全部更新** replaces the managed folder
+after backing it up to `<dsh home>/skills-manager/backups` (the newest five per
+skill are kept). A deleted origin is reported as unavailable; a renamed skill is
+refused and must be removed then re-imported. The .NET skills installed by
+`dsh-dotnet-skills` are published through this manager but are not listed as an
+install root and are updated by that plugin, not by this hash check.
+
+> Upgrading from 1.0.x: the content hash format became more precise (path
+> canonicalisation and skip rules). The first check after upgrading may mark
+> previously imported skills **可更新** once; applying it re-copies the origin
+> and keeps a backup.
 
 ## Third-party skills (skills.sh / GitHub)
 

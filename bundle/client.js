@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
     const TOKENS = [
       '--dsw-alias-bg-base', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-bg-overlay',
       '--dsw-alias-border-l1', '--dsw-alias-border-l2', '--dsw-alias-brand-primary',
-      '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
+      '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary',
       '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
       '--dsw-alias-state-error-primary', '--dsw-alias-state-idle-primary',
       '--dsw-specific-sidebar-fill',

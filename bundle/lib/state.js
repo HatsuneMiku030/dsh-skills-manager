@@ -9,11 +9,14 @@
  * @module dsh-skills-manager/state
  */
 
-import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 const DATA_DIRECTORY = 'skills-manager'
+
+/** One in-process write queue per file, so two mutations never share a temp file. */
+const WRITE_QUEUES = new Map()
 
 function dshHome() {
   const configured = process.env.DSH_HOME
@@ -30,11 +33,14 @@ export function paths() {
     dataDir,
     // Native store for skills imported into the manager.
     managedSkillsDir: join(dataDir, 'skills'),
+    // Copies taken before an update or a removal.
+    backupsDir: join(dataDir, 'backups'),
     // Where the .NET installer writes; managed as the "dotnet" source.
     dotnetSkillsDir: join(home, 'dotnet-skills', 'skills'),
     treePath: join(dataDir, 'tree.json'),
     sessionsPath: join(dataDir, 'sessions.json'),
     historyPath: join(dataDir, 'history.jsonl'),
+    updatesPath: join(dataDir, 'updates.json'),
   }
 }
 
@@ -49,10 +55,27 @@ export async function readJson(file, fallback) {
 
 /** Replace one JSON document atomically. */
 export async function writeJson(file, value) {
+  const previous = WRITE_QUEUES.get(file) ?? Promise.resolve()
+  const next = previous.catch(() => {}).then(() => writeJsonNow(file, value))
+  WRITE_QUEUES.set(file, next)
+  try {
+    await next
+  } finally {
+    if (WRITE_QUEUES.get(file) === next) WRITE_QUEUES.delete(file)
+  }
+}
+
+async function writeJsonNow(file, value) {
   await mkdir(dirname(file), { recursive: true })
-  const temporary = `${file}.${process.pid}.tmp`
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
-  await rename(temporary, file)
+  const suffix = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8) || '0'}`
+  const temporary = `${file}.${suffix}.tmp`
+  try {
+    await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    await rename(temporary, file)
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {})
+    throw error
+  }
 }
 
 /** Append one mutation to the audit trail. */
