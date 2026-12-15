@@ -16,7 +16,7 @@ window.__ModuleLoader__.load({
 
     // Bump on every picker change: a stale cached client bundle is otherwise
     // indistinguishable from a code bug.
-    const PICKER_BUILD = '2026-12-04.1'
+    const PICKER_BUILD = '2026-12-15.1'
     const PANEL = 'skills-manager'
     const BASE = '/skills-manager'
     const SRC = '/skills-manager/'
@@ -87,8 +87,12 @@ window.__ModuleLoader__.load({
       if (typeof document === 'undefined') return uiTheme
       const card = document.querySelector('[data-composer-card]')
       const cardStyle = card === null ? null : getComputedStyle(card)
+      const bodyStyle = document.body === null ? null : getComputedStyle(document.body)
       const rootStyle = getComputedStyle(document.documentElement)
-      const sources = cardStyle === null ? [rootStyle] : [cardStyle, rootStyle]
+      // DSH 0.3 declares the --dsw-alias-* tokens on <body>, so a card's computed
+      // style inherits them while <html> does not. Read the card first, then the
+      // body that actually carries the palette, then the root as a fallback.
+      const sources = [cardStyle, bodyStyle, rootStyle].filter((source) => source !== null)
       const readFrom = (name) => {
         for (const source of sources) {
           const value = source.getPropertyValue(name).trim()
@@ -101,7 +105,14 @@ window.__ModuleLoader__.load({
       const explicit = document.documentElement.dataset.theme ?? document.body?.dataset?.theme
       let scheme = explicit === 'light' || explicit === 'dark' ? explicit : null
       if (scheme === null) {
-        const probe = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(document.body).backgroundColor)
+        // DSH 0.3 writes the resolved scheme to <html>'s inline color-scheme and
+        // marks dark palettes with data-ds-dark-theme on <body>.
+        const declared = document.documentElement.style.colorScheme
+        if (declared === 'light' || declared === 'dark') scheme = declared
+        else if (document.body?.hasAttribute('data-ds-dark-theme')) scheme = 'dark'
+      }
+      if (scheme === null) {
+        const probe = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(bodyStyle === null ? '' : bodyStyle.backgroundColor)
         if (probe !== null) {
           const luma = Number(probe[1]) * 0.299 + Number(probe[2]) * 0.587 + Number(probe[3]) * 0.114
           scheme = luma > 140 ? 'light' : 'dark'
@@ -139,7 +150,7 @@ window.__ModuleLoader__.load({
 
     // ── 选择器状态 ─────────────────────────────────────────────────────────
     const picker = {
-      version: 0, open: false, sessionId: null, state: null, status: 'idle',
+      version: 0, open: false, sessionId: null, loadedSessionId: null, state: null, status: 'idle',
       error: null, busy: false, query: '', highlight: 0,
       collapsed: new Set(), initialized: false, listeners: new Set(),
     }
@@ -163,11 +174,14 @@ window.__ModuleLoader__.load({
 
     async function pickerLoad() {
       if (typeof picker.sessionId !== 'string' || picker.sessionId === '') return
-      if (picker.status !== 'done') { picker.status = 'loading'; emit() }
+      const requested = picker.sessionId
+      if (picker.status !== 'done' || picker.loadedSessionId !== requested) { picker.status = 'loading'; emit() }
       try {
-        const value = await pickerFetch(`/api/state?sessionId=${encodeURIComponent(picker.sessionId)}`)
+        const value = await pickerFetch(`/api/state?sessionId=${encodeURIComponent(requested)}`)
+        if (picker.sessionId !== requested) return
         if (value.ok === true) {
           picker.state = value
+          picker.loadedSessionId = requested
           picker.error = null
           picker.status = 'done'
           // 打开选择器时一律从"全部折叠"开始：先看到顶层分组，需要哪组再展开。
@@ -188,15 +202,17 @@ window.__ModuleLoader__.load({
 
     async function pickerMutate(body) {
       if (picker.busy) return
+      const requested = picker.sessionId
       picker.busy = true
       emit()
       try {
         const value = await pickerFetch('/api/session', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sessionId: picker.sessionId, ...body }),
+          body: JSON.stringify({ sessionId: requested, ...body }),
         })
-        if (value.ok === true) { picker.state = value.state; picker.error = null }
+        if (picker.sessionId !== requested) return
+        if (value.ok === true) { picker.state = value.state; picker.loadedSessionId = requested; picker.error = null }
         else picker.error = value.error ?? 'failed'
       } catch (error) {
         picker.error = String(error)
@@ -622,7 +638,12 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const observer = new MutationObserver(() => emit())
         for (const target of [document.documentElement, document.body]) {
-          if (target !== null) observer.observe(target, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
+          if (target !== null) {
+            observer.observe(target, {
+              attributes: true,
+              attributeFilter: ['class', 'style', 'data-theme', 'data-ds-dark-theme', 'data-ds-theme-source'],
+            })
+          }
         }
         const query = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
         const onChange = () => emit()
@@ -633,10 +654,20 @@ window.__ModuleLoader__.load({
         }
       }, [])
       React.useEffect(() => {
-        if (usable) currentSessionId = sessionId
+        if (!usable) return
+        currentSessionId = sessionId
+        // Load as soon as the composer binds a conversation: the pill count must
+        // reflect the active skills before the menu is first opened, and a switch
+        // to another conversation must not keep showing the previous selection.
+        if (picker.loadedSessionId !== sessionId) {
+          picker.sessionId = sessionId
+          picker.state = null
+          picker.status = 'idle'
+          void pickerLoad()
+        }
       }, [sessionId, usable])
       if (usable && picker.sessionId !== sessionId) picker.sessionId = sessionId
-      const count = store.state?.session?.effective?.length ?? 0
+      const count = picker.loadedSessionId === sessionId ? (store.state?.session?.effective?.length ?? 0) : 0
       const on = count > 0
       return h('button', {
         type: 'button',
@@ -713,15 +744,24 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       const frames = new Set()
-      let theme = { scheme: 'dark', tokens: {} }
+      let theme = { scheme: 'dark' }
 
       const readTokens = () => {
         const tokens = {}
         try {
-          const style = getComputedStyle(document.documentElement)
+          // DSH 0.3 declares the design tokens on <body>; earlier builds used
+          // <html>. Read the body first so the live palette wins, then the root.
+          const styles = [document.body, document.documentElement]
+            .filter((element) => element !== null && element !== undefined)
+            .map((element) => getComputedStyle(element))
           for (const name of TOKENS) {
-            const value = style.getPropertyValue(name).trim()
-            if (value !== '') tokens[name] = value
+            for (const style of styles) {
+              const value = style.getPropertyValue(name).trim()
+              if (value !== '') {
+                tokens[name] = value
+                break
+              }
+            }
           }
         } catch (error) {
           console.error('[skills-manager] reading theme tokens failed', error)
@@ -732,7 +772,10 @@ window.__ModuleLoader__.load({
         const target = frame && frame.contentWindow
         if (!target) return
         try {
-          target.postMessage({ type: 'dsh-theme', scheme: theme.scheme, tokens: theme.tokens }, location.origin)
+          // Read the tokens at send time too: when this plugin's theme callback runs
+          // the shell may not have written the palette onto <body> yet, but a frame
+          // loaded later must still receive the live palette.
+          target.postMessage({ type: 'dsh-theme', scheme: theme.scheme, tokens: readTokens() }, location.origin)
         } catch (error) {
           console.error('[skills-manager] theme sync failed', error)
         }
@@ -740,7 +783,7 @@ window.__ModuleLoader__.load({
       ctx.inject(['theme'], (c) => {
         const push = (snapshot) => {
           const scheme = snapshot && snapshot.active && snapshot.active.colorScheme
-          theme = { scheme: scheme === 'light' ? 'light' : 'dark', tokens: readTokens() }
+          theme = { scheme: scheme === 'light' ? 'light' : 'dark' }
           frames.forEach(post)
           // 主题变了：重绘一次；下一次渲染会重新实测颜色
           emit()

@@ -168,7 +168,9 @@ export function apply(ctx) {
     registration?.invalidate()
     for (const control of presetProviders) control?.invalidate?.()
     try {
-      ctx.emit('plugin-manager/changed', { reason: 'skills-manager:catalog' })
+      // Use the declared PluginChange reason; listeners interested in a refreshed
+      // catalog (the web picker, this plugin's own picker) react to the event itself.
+      ctx.emit('plugin-manager/changed', { reason: 'plugin' })
     } catch {
       // Only the picker's cache benefits; never fail a mutation over it.
     }

@@ -20,7 +20,16 @@ no depth limit, and give every conversation its own picker in the composer.
 - **from a checkout or a release zip**: **Plugins → Add plugin → the `bundle` folder**. A local
   install links the checkout, so keep the folder where it is.
 - Requirements: a DeepSeek Harness build that satisfies `engines.dsh`
-  (`>=0.2.0-0 <0.3.0-0`; developed against `0.2.2-rc.5`).
+  (`>=0.3.0-rc.2 <0.4.0-0`; verified against `0.3.0-rc.2`).
+
+### Compatibility
+
+Version 1.2.0 adds DeepSeek Harness 0.3.0-rc.2 support: `engines.dsh` now accepts
+`0.3.0-rc.2` and later 0.3.x releases, and the client reads the 0.3 theme tokens
+from `<body>` so the composer picker and manager page follow the live palette.
+It was exercised end to end on 0.3.0-rc.2 (plugin activation, skill publication,
+per-conversation selection, picker, and manager page). Version 1.1.0 remains the
+last release for DSH 0.2.x.
 
 ## Why this plugin has to own the skills
 

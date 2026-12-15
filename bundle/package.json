@@ -1,6 +1,6 @@
 {
   "name": "@hatsunemiku030/dsh-skills-manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Manage every non-official skill: import them from other agents, keep them updated by content hash, group them in a tree, scope them globally or per workspace, and switch them per conversation.",
   "type": "module",
   "exports": {
@@ -50,7 +50,7 @@
     "composer"
   ],
   "engines": {
-    "dsh": ">=0.2.0-0 <0.3.0-0"
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
   },
   "publishConfig": {
     "access": "public"

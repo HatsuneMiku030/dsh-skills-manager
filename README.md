@@ -50,7 +50,7 @@ dsh plugin --profile desktop add ./dsh-skills-manager/bundle
 
 也可以解压发行包后，在 **插件 → 添加插件** 选择解压出来的 `bundle` 文件夹（本地安装是链接安装，之后不要移动或删除它）。
 
-要求 DeepSeek Harness **0.2.2-rc.5** 同系列版本（`engines.dsh` 会在安装时检查）。
+要求 DeepSeek Harness **0.3.0-rc.2** 起的 0.3.x 同系列版本（`engines.dsh` 会在安装时检查；已在 0.3.0-rc.2 实测）。仍在用 DSH 0.2.x 的话请先留在 1.1.0。
 
 ## 开发
 

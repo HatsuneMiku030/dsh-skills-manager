@@ -57,6 +57,6 @@ git push origin main --tags
 ## 注意
 
 - npm 公开包免费；不要设成私有（私有包需要付费）。
-- `engines.dsh` 现在是 `>=0.2.0-0 <0.3.0-0`，用于包含 0.2.x 预发布版；升级 DSH 大版本前先验证再放宽。
+- `engines.dsh` 现在是 `>=0.3.0-rc.2 <0.4.0-0`（1.2.0 起，已在 DSH 0.3.0-rc.2 实测）；升级 DSH 大版本前先验证再放宽。1.1.0 是最后一个支持 DSH 0.2.x 的版本。
 - 已发布的 npm 版本不能删除，只能 deprecate；打 tag 前先 `npm run pack:check` 确认内容。
 - 每次 push 到 `main`，`.github/workflows/ci.yml` 会跑测试；发布 workflow 只在推 `v*` tag 时触发。

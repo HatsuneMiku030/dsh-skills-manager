@@ -54,7 +54,7 @@ export function installNote(version, at = new Date()) {
 
 ## 装之前
 
-- 需要 DeepSeek Harness **0.2.2-rc.5** 或同系列的桌面版；版本差异较大时插件可能加载失败。
+- 需要 DeepSeek Harness **0.3.0-rc.2** 起的 0.3.x 同系列版本（已在 0.3.0-rc.2 实测）；版本差异较大时插件可能加载失败。
 - 插件自带技能管理功能，但**技能本身**需要你自己准备：
   - 工作区里的 \`.agents/skills\`、\`.dsh/skills\` 会被自动发现；
   - 「添加技能 → 本机扫描」会读取 CC Switch、Claude Code、Codex、Gemini CLI 等 agent 的目录，勾选后复制到托管目录（原目录不动）；
